@@ -496,6 +496,7 @@ void fire_grenade (edict_t *self, vec3_t start, vec3_t aimdir, int damage, int s
 	VectorScale (aimdir, speed, grenade->velocity);
 	VectorMA (grenade->velocity, 200 + crandom() * 10.0, up, grenade->velocity);
 	VectorMA (grenade->velocity, crandom() * 10.0, right, grenade->velocity);
+	//VectorMA(grenade->velocity, 400, forward, grenade->velocity);
 	VectorSet (grenade->avelocity, 300, 300, 300);
 	grenade->movetype = MOVETYPE_BOUNCE;
 	grenade->clipmask = MASK_SHOT;
@@ -503,7 +504,7 @@ void fire_grenade (edict_t *self, vec3_t start, vec3_t aimdir, int damage, int s
 	grenade->s.effects |= EF_GRENADE;
 	VectorClear (grenade->mins);
 	VectorClear (grenade->maxs);
-	grenade->s.modelindex = gi.modelindex ("models/objects/grenade/tris.md2");
+	grenade->s.modelindex = gi.modelindex("models/objects/grenade/tris.md2");
 	grenade->owner = self;
 	grenade->touch = Grenade_Touch;
 	grenade->nextthink = level.time + timer;
@@ -922,6 +923,203 @@ Added for my mod
 
 /*
 =================
+Weapon Modifiers
+=================
+*/
+void ClearWeaponModifiers(weapon_modifiers_t* mods)
+{
+	int i;
+
+	mods->added_fire_damage = 0;
+	mods->added_cold_damage = 0;
+	mods->added_lightning_damage = 0;
+	mods->greater_added_fire_damage = 0;
+	mods->greater_added_cold_damage = 0;
+	mods->greater_added_lightning_damage = 0;
+	mods->increased_damage = 0;
+	mods->greater_increased_damage = 0;
+	mods->additional_projectiles = 0;
+	mods->greater_additional_projectiles = 0;
+
+	mods->rarity = WEAPON_RARITY_NORMAL;
+	mods->modifier_count = 0;
+
+	for (i = 0; i < 4; i++)
+	{
+		mods->rolled_modifiers[i] = -1;
+	}
+}
+
+void RollWeaponModifiers(weapon_modifiers_t* mods, weapon_rarity_tier_t rarity)
+{
+	int modifier_count;
+	int modifiers_rolled;
+	int modifier;
+
+	ClearWeaponModifiers(mods);
+	mods->rarity = rarity;
+
+	if (rarity == WEAPON_RARITY_NORMAL)
+	{
+		modifier_count = 0;
+	}
+	else if (rarity == WEAPON_RARITY_MAGIC)
+	{
+		modifier_count = 2;
+	}
+	else
+	{
+		modifier_count = 4;
+	}
+
+	modifiers_rolled = 0;
+
+	while (modifiers_rolled < modifier_count)
+	{
+		modifier = rand() % MODIFIER_COUNT;
+
+		if (HasWeaponModifier(mods, modifier))
+		{
+			continue;
+		}
+
+		SetRandomRolledWeaponModifier(mods, modifier);
+		mods->rolled_modifiers[mods->modifier_count] = modifier;
+		mods->modifier_count++;
+		modifiers_rolled++;
+	}
+}
+
+void SetRandomRolledWeaponModifier(weapon_modifiers_t* mods, int modifier)
+{
+	switch (modifier)
+	{
+	case MODIFIER_ADDED_FIRE_DAMAGE:
+		mods->added_fire_damage = 3 + rand() % 8;
+		break;
+	case MODIFIER_ADDED_COLD_DAMAGE:
+		mods->added_cold_damage = 3 + rand() % 8;
+		break;
+	case MODIFIER_ADDED_LIGHTNING_DAMAGE:
+		mods->added_lightning_damage = 3 + rand() % 8;
+		break;
+	case MODIFIER_GREATER_ADDED_FIRE_DAMAGE:
+		mods->greater_added_fire_damage = 11 + rand() % 10;
+		break;
+	case MODIFIER_GREATER_ADDED_COLD_DAMAGE:
+		mods->greater_added_cold_damage = 11 + rand() % 10;
+		break;
+	case MODIFIER_GREATER_ADDED_LIGHTNING_DAMAGE:
+		mods->greater_added_lightning_damage = 11 + rand() % 10;
+		break;
+	case MODIFIER_INCREASED_DAMAGE:
+		mods->increased_damage = 10 + rand() % 21;
+		break;
+	case MODIFIER_GREATER_INCREASED_DAMAGE:
+		mods->greater_increased_damage = 20 + rand() % 31;
+		break;
+	case MODIFIER_ADDITIONAL_PROJECTILES:
+		mods->additional_projectiles = 1;
+		break;
+	case MODIFIER_GREATER_ADDITIONAL_PROJECTILES:
+		mods->greater_additional_projectiles = 2;
+		break;
+	}
+}
+
+char* GetModifierName(int modifier)
+{
+	switch (modifier)
+	{
+	case MODIFIER_ADDED_FIRE_DAMAGE:
+		return "Added Fire Damage";
+	case MODIFIER_ADDED_COLD_DAMAGE:
+		return "Added Cold Damage";
+	case MODIFIER_ADDED_LIGHTNING_DAMAGE:
+		return "Added Lightning Damage";
+	case MODIFIER_GREATER_ADDED_FIRE_DAMAGE:
+		return "Greater Added Fire Damage";
+	case MODIFIER_GREATER_ADDED_COLD_DAMAGE:
+		return "Greater Added Cold Damage";
+	case MODIFIER_GREATER_ADDED_LIGHTNING_DAMAGE:
+		return "Greater Added Lightning Damage";
+	case MODIFIER_INCREASED_DAMAGE:
+		return "Increased Damage";
+	case MODIFIER_GREATER_INCREASED_DAMAGE:
+		return "Greater Increased Damage";
+	case MODIFIER_ADDITIONAL_PROJECTILES:
+		return "Additional Projectiles";
+	case MODIFIER_GREATER_ADDITIONAL_PROJECTILES:
+		return "Greater Additional Projectiles";
+	}
+}
+
+qboolean HasWeaponModifier(weapon_modifiers_t* mods, int modifier)
+{
+	switch (modifier)
+	{
+	case MODIFIER_ADDED_FIRE_DAMAGE:
+		return mods->added_fire_damage > 0;
+	case MODIFIER_ADDED_COLD_DAMAGE:
+		return mods->added_cold_damage > 0;
+	case MODIFIER_ADDED_LIGHTNING_DAMAGE:
+		return mods->added_lightning_damage > 0;
+	case MODIFIER_GREATER_ADDED_FIRE_DAMAGE:
+		return mods->greater_added_fire_damage > 0;
+	case MODIFIER_GREATER_ADDED_COLD_DAMAGE:
+		return mods->greater_added_cold_damage > 0;
+	case MODIFIER_GREATER_ADDED_LIGHTNING_DAMAGE:
+		return mods->greater_added_lightning_damage > 0;
+	case MODIFIER_INCREASED_DAMAGE:
+		return mods->increased_damage > 0;
+	case MODIFIER_GREATER_INCREASED_DAMAGE:
+		return mods->greater_increased_damage > 0;
+	case MODIFIER_ADDITIONAL_PROJECTILES:
+		return mods->additional_projectiles > 0;
+	case MODIFIER_GREATER_ADDITIONAL_PROJECTILES:
+		return mods->greater_additional_projectiles > 0;
+	}
+
+	return false;
+}
+
+int ApplyWeaponModifiers(int base_damage, weapon_modifiers_t* mods)
+{
+	float damage;
+	damage = base_damage;
+	damage += mods->added_fire_damage;
+	damage += mods->added_cold_damage;
+	damage += mods->added_lightning_damage;
+	damage += mods->greater_added_fire_damage;
+	damage += mods->greater_added_cold_damage;
+	damage += mods->greater_added_lightning_damage;
+	damage *= 1.0f + ((mods->increased_damage + mods->greater_increased_damage) / 100.0f);
+
+	return (int)ceil(damage);
+}
+
+weapon_rarity_tier_t RollWeaponRarity(void)
+{
+	int roll;
+
+	roll = rand() % 100;
+
+	if (roll < 30)
+	{
+		return WEAPON_RARITY_NORMAL;
+	}
+	else if (roll < 70)
+	{
+		return WEAPON_RARITY_MAGIC;
+	}
+	else
+	{
+		return WEAPON_RARITY_RARE;
+	}
+}
+
+/*
+=================
 fire_explosive_blaster
 =================
 */
@@ -1161,7 +1359,8 @@ void fire_ice_spear(edict_t* self, vec3_t start, vec3_t dir, int damage)
 	VectorClear(projectile->mins);
 	VectorClear(projectile->maxs);
 	projectile->s.modelindex = gi.modelindex("models/objects/laser/tris.md2");
-	projectile->s.effects |= EF_BLASTER;
+	projectile->s.effects |= EF_DOUBLE;
+	projectile->s.effects |= EF_GRENADE;
 	projectile->owner = self;
 	projectile->touch = ice_spear_touch;
 	projectile->dmg = damage;
@@ -1181,8 +1380,8 @@ fire_scorching_ray
 */
 void fire_scorching_ray(edict_t* self, vec3_t start, vec3_t dir, int damage)
 {
-	vec3_t		end;
-	trace_t		tr;
+	vec3_t	end;
+	trace_t	tr;
 
 	VectorMA(start, 8192, dir, end);
 	tr = gi.trace(start, NULL, NULL, end, self, MASK_SHOT);
@@ -1198,15 +1397,104 @@ void fire_scorching_ray(edict_t* self, vec3_t start, vec3_t dir, int damage)
 	gi.WritePosition(tr.endpos);
 	gi.multicast(self->s.origin, MULTICAST_PHS);
 
-	//gi.WriteByte(svc_temp_entity);
-	//gi.WriteByte(TE_RAILTRAIL);
-	//gi.WritePosition(start);
-	//gi.WritePosition(tr.endpos);
-	//gi.multicast(self->s.origin, MULTICAST_PHS);
-
 	gi.WriteByte(svc_temp_entity);
 	gi.WriteByte(TE_BFG_EXPLOSION);
 	gi.WritePosition(tr.endpos);
 	gi.multicast(self->s.origin, MULTICAST_PHS);
+
+}
+
+/*
+=================
+fire_spark
+=================
+*/
+
+void spark_touch(edict_t* self, edict_t* other, cplane_t* plane, csurface_t* surf)
+{
+	if (other == self->owner)
+		return;
+
+	if (surf && (surf->flags & SURF_SKY))
+	{
+		G_FreeEdict(self);
+		return;
+	}
+
+	if (other->takedamage)
+	{
+		T_Damage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, self->dmg, 0, DAMAGE_ENERGY, MOD_BLASTER);
+		
+		G_FreeEdict(self);
+		return;
+	}
+
+	gi.WriteByte(svc_temp_entity);
+	gi.WriteByte(TE_EXPLOSION1);
+	gi.WritePosition(self->s.origin);
+	gi.multicast(self->s.origin, MULTICAST_PHS);
+
+	G_FreeEdict(self);
+
+}
+
+void spark_think(edict_t* self)
+{
+	vec3_t angles;
+	vec3_t random_direction;
+
+	if (level.time >= self->delay)
+	{
+		G_FreeEdict(self);
+		return;
+	}
+
+	if (level.time >= self->timestamp)
+	{
+		vectoangles(self->velocity, angles);
+		angles[YAW] += crandom() * 45;
+
+		AngleVectors(angles, random_direction, NULL, NULL);
+		VectorCopy(random_direction, self->movedir);
+		VectorScale(random_direction, self->speed, self->velocity);
+		vectoangles(random_direction, self->s.angles);
+	}
+
+	self->nextthink = level.time + 0.1f;
+}
+
+void fire_spark(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed)
+{
+	edict_t* spark;
+	
+
+	VectorNormalize(dir);
+	spark = G_Spawn();
+	spark->svflags = SVF_DEADMONSTER;
+	VectorCopy(start, spark->s.origin);
+	VectorCopy(start, spark->s.old_origin);
+	VectorCopy(dir, spark->movedir);
+	vectoangles(dir, spark->s.angles);
+	VectorScale(dir, speed, spark->velocity);
+	spark->movetype = MOVETYPE_FLYMISSILE;
+	spark->clipmask = MASK_SHOT;
+	spark->solid = SOLID_BBOX;
+	VectorClear(spark->mins);
+	VectorClear(spark->maxs);
+	spark->s.modelindex = gi.modelindex("sprites/s_bfg1.sp2");
+	spark->s.sound = gi.soundindex("misc/lasfly.wav");
+	spark->s.effects |= EF_SPHERETRANS;
+	spark->s.effects |= EF_TELEPORTER;
+	spark->s.effects |= EF_FLAG2;
+	spark->owner = self;
+	spark->touch = spark_touch;
+	spark->dmg = damage;
+	spark->speed = speed;
+	spark->timestamp = level.time + 0.3f;
+	spark->delay = level.time + 4.0f;
+	spark->think = spark_think;
+	spark->nextthink = level.time + 0.1f;
+	spark->classname = "spark";
+	gi.linkentity(spark);
 
 }

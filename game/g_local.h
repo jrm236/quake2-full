@@ -106,6 +106,46 @@ typedef enum
 	AMMO_SLUGS
 } ammo_t;
 
+// Added for weapon modifiers
+typedef enum
+{
+	WEAPON_RARITY_NORMAL,
+	WEAPON_RARITY_MAGIC,
+	WEAPON_RARITY_RARE
+} weapon_rarity_tier_t;
+
+typedef struct
+{
+	int added_fire_damage;
+	int added_cold_damage;
+	int added_lightning_damage;
+	int greater_added_fire_damage;
+	int greater_added_cold_damage;
+	int greater_added_lightning_damage;
+	int increased_damage;
+	int greater_increased_damage;
+	int additional_projectiles;
+	int greater_additional_projectiles;
+
+	weapon_rarity_tier_t rarity;
+	int rolled_modifiers[4];
+	int modifier_count;
+} weapon_modifiers_t;
+
+typedef enum
+{
+	MODIFIER_ADDED_FIRE_DAMAGE,
+	MODIFIER_ADDED_COLD_DAMAGE,
+	MODIFIER_ADDED_LIGHTNING_DAMAGE,
+	MODIFIER_GREATER_ADDED_FIRE_DAMAGE,
+	MODIFIER_GREATER_ADDED_COLD_DAMAGE,
+	MODIFIER_GREATER_ADDED_LIGHTNING_DAMAGE,
+	MODIFIER_INCREASED_DAMAGE,
+	MODIFIER_GREATER_INCREASED_DAMAGE,
+	MODIFIER_ADDITIONAL_PROJECTILES,
+	MODIFIER_GREATER_ADDITIONAL_PROJECTILES,
+	MODIFIER_COUNT
+} weapon_modifiers_type_t;
 
 //deadflag
 #define DEAD_NO					0
@@ -734,11 +774,23 @@ void fire_rocket (edict_t *self, vec3_t start, vec3_t dir, int damage, int speed
 void fire_rail (edict_t *self, vec3_t start, vec3_t aimdir, int damage, int kick);
 void fire_bfg (edict_t *self, vec3_t start, vec3_t dir, int damage, int speed, float damage_radius);
 
-// Added from my mod
+// Added for custom weapons
 void fire_explosive_blaster (edict_t* self, vec3_t start, vec3_t aimdir, int damage, int speed, int effect, qboolean hyper);
 void fire_eye_of_winter (edict_t* self, vec3_t start, vec3_t dir, int damage, int speed);
 void fire_ice_spear(edict_t* self, vec3_t start, vec3_t dir, int damage);
 void fire_scorching_ray(edict_t* self, vec3_t start, vec3_t dir, int damage);
+void fire_spark(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed);
+
+// Added for weapon mods
+void ClearWeaponModifiers(weapon_modifiers_t* mods);
+int  ApplyWeaponModifiers(int base_damage, weapon_modifiers_t* mods);
+void SetRandomRolledWeaponModifier(weapon_modifiers_t* mods, int modifier);
+qboolean HasWeaponModifier(weapon_modifiers_t* mods, int modifier);
+void RollWeaponModifiers(weapon_modifiers_t* mods, weapon_rarity_tier_t rarity);
+char* GetModifierName(int modifier);
+edict_t* DropRandomizedWeapon(edict_t* ent, gitem_t* item);
+void DropRandomizedWeaponFromMonster(edict_t* monster);
+weapon_rarity_tier_t RollWeaponRarity(void);
 
 //
 // g_ptrail.c
@@ -860,6 +912,9 @@ typedef struct
 
 	gitem_t		*weapon;
 	gitem_t		*lastweapon;
+
+	// Added for weapon mods
+	weapon_modifiers_t weapon_mods[12];
 
 	int			power_cubes;	// used for tracking the cubes in coop games
 	int			score;			// for calculating total unit score in coop games
@@ -1115,5 +1170,7 @@ struct edict_s
 	// common data blocks
 	moveinfo_t		moveinfo;
 	monsterinfo_t	monsterinfo;
-};
 
+	// Added for weapon mod
+	weapon_modifiers_t weapon_mods;
+};

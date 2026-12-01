@@ -119,6 +119,7 @@ qboolean Pickup_Weapon (edict_t *ent, edict_t *other)
 {
 	int			index;
 	gitem_t		*ammo;
+	int i;
 
 	index = ITEM_INDEX(ent->item);
 
@@ -130,6 +131,27 @@ qboolean Pickup_Weapon (edict_t *ent, edict_t *other)
 	}
 
 	other->client->pers.inventory[index]++;
+
+	if (ent->spawnflags & DROPPED_ITEM)
+	{
+
+		other->client->pers.inventory[index] = 1;
+		other->client->pers.weapon_mods[ent->item->weapmodel] = ent->weapon_mods;
+
+		if (ent->item->ammo)
+		{
+			ammo = FindItem(ent->item->ammo);
+
+			if (ammo)
+			{
+				Add_Ammo(other, ammo, ammo->quantity);
+			}
+		}
+	}
+	else
+	{
+		other->client->pers.inventory[index]++;
+	}
 
 	if (!(ent->spawnflags & DROPPED_ITEM) )
 	{
@@ -158,6 +180,13 @@ qboolean Pickup_Weapon (edict_t *ent, edict_t *other)
 		(other->client->pers.inventory[index] == 1) &&
 		( !deathmatch->value || other->client->pers.weapon == FindItem("blaster") ) )
 		other->client->newweapon = ent->item;
+
+	gi.cprintf(other, PRINT_HIGH, "Picked up %s\n" "Rarity: %d\n", ent->item->pickup_name, ent->weapon_mods.rarity);
+
+	for (i = 0; i < ent->weapon_mods.modifier_count; i++)
+	{
+		gi.cprintf(other, PRINT_HIGH, "Modifier %d: %s\n", i + 1, GetModifierName(ent->weapon_mods.rolled_modifiers[i]));
+	}
 
 	return true;
 }
@@ -349,6 +378,7 @@ Drop_Weapon
 void Drop_Weapon (edict_t *ent, gitem_t *item)
 {
 	int		index;
+	edict_t* dropped;
 
 	if ((int)(dmflags->value) & DF_WEAPONS_STAY)
 		return;
@@ -361,10 +391,92 @@ void Drop_Weapon (edict_t *ent, gitem_t *item)
 		return;
 	}
 
-	Drop_Item (ent, item);
+	dropped = Drop_Item(ent, item);
+	
+	if (dropped)
+	{
+		dropped->weapon_mods = ent->client->pers.weapon_mods[item->weapmodel];
+	}
+
 	ent->client->pers.inventory[index]--;
 }
 
+/*
+================
+Drop_Randomized_Weapon
+================
+*/
+edict_t* DropRandomizedWeapon(edict_t* ent, gitem_t* item)
+{
+	edict_t* dropped;
+	int i;
+	dropped = Drop_Item(ent, item);
+
+	if (!dropped)
+	{
+		return NULL;
+	}
+
+	RollWeaponModifiers(&dropped->weapon_mods, RollWeaponRarity());
+
+	gi.dprintf("Dropped Weapon: %s\n" "Rarity: %d\n", item->pickup_name, dropped->weapon_mods.rarity);
+
+	for (i = 0; i < dropped->weapon_mods.modifier_count; i++)
+	{
+		gi.dprintf("Modifier %d: %s\n", i + 1, GetModifierName(dropped->weapon_mods.rolled_modifiers[i]));
+	}
+
+	return dropped;
+}
+
+void DropRandomizedWeaponFromMonster(edict_t* monster)
+{
+	gitem_t* weapon;
+	int weapon_roll;
+
+	weapon_roll = rand() % 11;
+
+	switch (weapon_roll)
+	{
+	case 0:
+		weapon = FindItem("blaster");
+		break;
+	case 1:
+		weapon = FindItem("bfg10k");
+		break;
+	case 2:
+		weapon = FindItem("machinegun");
+		break;
+	case 3:
+		weapon = FindItem("rocket launcher");
+		break;
+	case 4:
+		weapon = FindItem("railgun");
+		break;
+	case 5:
+		weapon = FindItem("shotgun");
+		break;
+	case 6:
+		weapon = FindItem("super shotgun");
+		break;
+	case 7:
+		weapon = FindItem("chaingun");
+		break;
+	case 8:
+		weapon = FindItem("grenades");
+		break;
+	case 9:
+		weapon = FindItem("grenade launcher");
+		break;
+	case 10:
+		weapon = FindItem("hyperblaster");
+		break;
+	default:
+		return;
+	}
+
+	DropRandomizedWeapon(monster, weapon);
+}
 
 /*
 ================
@@ -727,6 +839,7 @@ void weapon_grenadelauncher_fire (edict_t *ent)
 	VectorScale (forward, -2, ent->client->kick_origin);
 	ent->client->kick_angles[0] = -1;
 
+	/*
 	projectile = rand() % 3;
 	speed = level.time + 100;
 		
@@ -759,10 +872,10 @@ void weapon_grenadelauncher_fire (edict_t *ent)
 		fire_explosive_blaster(ent, start, forward, damage, speed + 50, 100, false);
 
 	}
-	else 
-	{
-		fire_grenade(ent, start, forward, damage, 600, 2.5, radius);
-	}
+
+	*/
+
+	fire_grenade(ent, start, forward, damage, 600, 2.5, radius);
 
 	gi.WriteByte (svc_muzzleflash);
 	gi.WriteShort (ent-g_edicts);
@@ -804,6 +917,9 @@ void Weapon_RocketLauncher_Fire (edict_t *ent)
 	damage = 15;
 	radius_damage = 120;
 	damage_radius = 120;
+
+	damage = ApplyWeaponModifiers(damage, &ent->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER]);
+
 	if (is_quad)
 	{
 		damage *= 4;
@@ -856,6 +972,14 @@ void Blaster_Fire (edict_t *ent, vec3_t g_offset, int damage, qboolean hyper, in
 	vec3_t	start;
 	vec3_t	offset;
 
+	int projectiles;
+	int additional_projectiles;
+	int greater_additional_projectiles;
+
+	vec3_t projectile_angles;
+	vec3_t projectile_dir;
+	float spread;
+
 	if (is_quad)
 		damage *= 4;
 	AngleVectors (ent->client->v_angle, forward, right, NULL);
@@ -866,12 +990,70 @@ void Blaster_Fire (edict_t *ent, vec3_t g_offset, int damage, qboolean hyper, in
 	VectorScale (forward, -2, ent->client->kick_origin);
 	ent->client->kick_angles[0] = -1;
 
-	start[0] += forward[0] + 10;
-	start[1] += forward[1] + 10;
-	start[2] += forward[2] + 10;
-	fire_explosive_blaster (ent, start, forward, damage, 750, EF_BLASTER, false);
+	additional_projectiles = ent->client->pers.weapon_mods[WEAP_BLASTER].additional_projectiles;
+	greater_additional_projectiles = ent->client->pers.weapon_mods[WEAP_BLASTER].greater_additional_projectiles;
 
-	// send muzzle flash
+	if (additional_projectiles > 0 && greater_additional_projectiles > 0)
+	{
+		projectiles = 5;
+	}
+	else
+	{
+		projectiles = 1 + additional_projectiles + greater_additional_projectiles;
+	}
+
+	spread = 10.0f;
+	fire_explosive_blaster(ent, start, forward, damage, 650, EF_BLASTER, false);
+
+	if (projectiles == 2)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_explosive_blaster(ent, start, projectile_dir, damage, 650, EF_BLASTER, false);
+	}
+	else if (projectiles == 3)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_explosive_blaster(ent, start, projectile_dir, damage, 650, EF_BLASTER, false);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_explosive_blaster(ent, start, projectile_dir, damage, 650, EF_BLASTER, false);
+	}
+	else if (projectiles == 5)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread * 2;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_explosive_blaster(ent, start, projectile_dir, damage, 650, EF_BLASTER, false);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_explosive_blaster(ent, start, projectile_dir, damage, 650, EF_BLASTER, false);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_explosive_blaster(ent, start, projectile_dir, damage, 650, EF_BLASTER, false);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread * 2;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_explosive_blaster(ent, start, projectile_dir, damage, 650, EF_BLASTER, false);
+	}
+
 	gi.WriteByte (svc_muzzleflash);
 	gi.WriteShort (ent-g_edicts);
 	if (hyper)
@@ -887,11 +1069,15 @@ void Blaster_Fire (edict_t *ent, vec3_t g_offset, int damage, qboolean hyper, in
 void Weapon_Blaster_Fire (edict_t *ent)
 {
 	int		damage;
+	int		base_damage;
 
 	if (deathmatch->value)
-		damage = 25;
+		base_damage = 25;
 	else
-		damage = 20;
+		base_damage = 20;
+
+	damage = ApplyWeaponModifiers(base_damage, &ent->client->pers.weapon_mods[WEAP_BLASTER]);
+
 	Blaster_Fire (ent, vec3_origin, damage, false, EF_BLASTER);
 	ent->client->ps.gunframe++;
 }
@@ -1023,6 +1209,8 @@ void Machinegun_Fire (edict_t *ent)
 		NoAmmoWeaponChange (ent);
 		return;
 	}
+
+	damage = ApplyWeaponModifiers(damage, &ent->client->pers.weapon_mods[WEAP_MACHINEGUN]);
 
 	if (is_quad)
 	{
@@ -1355,6 +1543,8 @@ void weapon_railgun_fire (edict_t *ent)
 		damage = 5;
 	}
 
+	damage = ApplyWeaponModifiers(damage, &ent->client->pers.weapon_mods[WEAP_RAILGUN]);
+
 	if (is_quad)
 	{
 		damage *= 4;
@@ -1427,12 +1617,11 @@ void weapon_bfg_fire (edict_t *ent)
 	vec3_t	offset, start;
 	vec3_t	forward, right;
 	int		damage;
-	float	damage_radius = 1000;
 
 	if (deathmatch->value)
 		damage = 200;
 	else
-		damage = 500;
+		damage = 5;
 
 	if (ent->client->ps.gunframe == 9)
 	{
@@ -1450,11 +1639,13 @@ void weapon_bfg_fire (edict_t *ent)
 
 	// cells can go down during windup (from power armor hits), so
 	// check again and abort firing if we don't have enough now
-	if (ent->client->pers.inventory[ent->client->ammo_index] < 50)
+	if (ent->client->pers.inventory[ent->client->ammo_index] < 5)
 	{
 		ent->client->ps.gunframe++;
 		return;
 	}
+
+	damage = ApplyWeaponModifiers(damage, &ent->client->pers.weapon_mods[WEAP_BFG]);
 
 	if (is_quad)
 		damage *= 4;
@@ -1464,28 +1655,49 @@ void weapon_bfg_fire (edict_t *ent)
 	VectorScale (forward, -2, ent->client->kick_origin);
 
 	// make a big pitch kick with an inverse fall
-	ent->client->v_dmg_pitch = -40;
-	ent->client->v_dmg_roll = crandom()*8;
+	ent->client->v_dmg_pitch = -10;
+	ent->client->v_dmg_roll = crandom()*0.8;
 	ent->client->v_dmg_time = level.time + DAMAGE_TIME;
 
 	VectorSet(offset, 8, 8, ent->viewheight-8);
 	P_ProjectSource (ent->client, ent->s.origin, offset, forward, right, start);
-	fire_bfg (ent, start, forward, damage, 400, damage_radius);
+	
+
+	start[0] += forward[0] + 10;
+	start[1] += forward[1] + 10;
+	start[2] += forward[2] + 10;
+	fire_spark(ent, start, forward, damage, 300);
+
+	start[0] += forward[0] + 10;
+	start[1] += forward[1] + 10;
+	start[2] += forward[2] + 10;
+	start[0] += right[0] + (crandom() * 10);
+	start[1] += right[1] + (crandom() * 10);
+	start[2] += right[2] + (crandom() * 10);
+	fire_spark(ent, start, forward, damage, 300);
+
+	start[0] += forward[0] + 10;
+	start[1] += forward[1] + 10;
+	start[2] += forward[2] + 10;
+	start[0] -= right[0] + (crandom() * 10);
+	start[1] -= right[1] + (crandom() * 10);
+	start[2] -= right[2] + (crandom() * 10);
+	fire_spark(ent, start, forward, damage, 300);
 
 	ent->client->ps.gunframe++;
 
 	PlayerNoise(ent, start, PNOISE_WEAPON);
 
 	if (! ( (int)dmflags->value & DF_INFINITE_AMMO ) )
-		ent->client->pers.inventory[ent->client->ammo_index] -= 50;
+		ent->client->pers.inventory[ent->client->ammo_index] -= 5;
 }
 
 void Weapon_BFG (edict_t *ent)
 {
-	static int	pause_frames[]	= {39, 45, 50, 55, 0};
-	static int	fire_frames[]	= {9, 17, 0};
+	static int	pause_frames[]	= {19, 32, 0};
+	static int	fire_frames[]	= {5, 0};
 
-	Weapon_Generic (ent, 8, 32, 55, 58, pause_frames, fire_frames, weapon_bfg_fire);
+	Weapon_Generic (ent, 4, 8, 32, 58, pause_frames, fire_frames, weapon_bfg_fire);
 }
 
 
