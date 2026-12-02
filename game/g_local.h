@@ -126,6 +126,9 @@ typedef struct
 	int greater_increased_damage;
 	int additional_projectiles;
 	int greater_additional_projectiles;
+	int modified_projectile_speed;
+	int greater_modified_projectile_speed;
+	int increased_attack_frame;
 
 	weapon_rarity_tier_t rarity;
 	int rolled_modifiers[4];
@@ -144,6 +147,9 @@ typedef enum
 	MODIFIER_GREATER_INCREASED_DAMAGE,
 	MODIFIER_ADDITIONAL_PROJECTILES,
 	MODIFIER_GREATER_ADDITIONAL_PROJECTILES,
+	MODIFIER_MODIFIED_PROJECTILE_SPEED,
+	MODIFIER_GREATER_MODIFIED_PROJECTILE_SPEED,
+	MODIFIER_INCREASED_ATTACK_FRAME,
 	MODIFIER_COUNT
 } weapon_modifiers_type_t;
 
@@ -777,7 +783,7 @@ void fire_bfg (edict_t *self, vec3_t start, vec3_t dir, int damage, int speed, f
 // Added for custom weapons
 void fire_explosive_blaster (edict_t* self, vec3_t start, vec3_t aimdir, int damage, int speed, int effect, qboolean hyper);
 void fire_eye_of_winter (edict_t* self, vec3_t start, vec3_t dir, int damage, int speed);
-void fire_ice_spear(edict_t* self, vec3_t start, vec3_t dir, int damage);
+void fire_ice_spear(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed);
 void fire_scorching_ray(edict_t* self, vec3_t start, vec3_t dir, int damage);
 void fire_spark(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed);
 

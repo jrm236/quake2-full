@@ -940,6 +940,9 @@ void ClearWeaponModifiers(weapon_modifiers_t* mods)
 	mods->greater_increased_damage = 0;
 	mods->additional_projectiles = 0;
 	mods->greater_additional_projectiles = 0;
+	mods->modified_projectile_speed = 0;
+	mods->greater_modified_projectile_speed = 0;
+	mods->increased_attack_frame = 0;
 
 	mods->rarity = WEAPON_RARITY_NORMAL;
 	mods->modifier_count = 0;
@@ -1024,6 +1027,15 @@ void SetRandomRolledWeaponModifier(weapon_modifiers_t* mods, int modifier)
 	case MODIFIER_GREATER_ADDITIONAL_PROJECTILES:
 		mods->greater_additional_projectiles = 2;
 		break;
+	case MODIFIER_MODIFIED_PROJECTILE_SPEED:
+		mods->modified_projectile_speed = (-1 + rand() % 3) * 100;
+		break;
+	case MODIFIER_GREATER_MODIFIED_PROJECTILE_SPEED:
+		mods->greater_modified_projectile_speed = (-3 + rand() % 7) * 100;
+		break;
+	case MODIFIER_INCREASED_ATTACK_FRAME:
+		mods->increased_attack_frame = 1;
+		break;
 	}
 }
 
@@ -1051,6 +1063,12 @@ char* GetModifierName(int modifier)
 		return "Additional Projectiles";
 	case MODIFIER_GREATER_ADDITIONAL_PROJECTILES:
 		return "Greater Additional Projectiles";
+	case MODIFIER_MODIFIED_PROJECTILE_SPEED:
+		return "Modified Projectile Speed";
+	case MODIFIER_GREATER_MODIFIED_PROJECTILE_SPEED:
+		return "Greater Modified Projectile Speed";
+	case MODIFIER_INCREASED_ATTACK_FRAME:
+		return "Increased Attack Frame";
 	}
 }
 
@@ -1078,7 +1096,28 @@ qboolean HasWeaponModifier(weapon_modifiers_t* mods, int modifier)
 		return mods->additional_projectiles > 0;
 	case MODIFIER_GREATER_ADDITIONAL_PROJECTILES:
 		return mods->greater_additional_projectiles > 0;
+	case MODIFIER_MODIFIED_PROJECTILE_SPEED:
+		if (mods->modified_projectile_speed > 0);
+		{
+			return mods->modified_projectile_speed > 0;
+		}
+		if (mods->modified_projectile_speed < 0);
+		{
+			return true;
+		}
+	case MODIFIER_GREATER_MODIFIED_PROJECTILE_SPEED:
+		if (mods->greater_modified_projectile_speed > 0);
+		{
+			return mods->greater_modified_projectile_speed > 0;
+		}
+		if (mods->greater_modified_projectile_speed < 0);
+		{
+			return true;
+		}
+	case MODIFIER_INCREASED_ATTACK_FRAME:
+		return mods->increased_attack_frame > 0;
 	}
+
 
 	return false;
 }
@@ -1343,7 +1382,7 @@ void ice_spear_boosted(edict_t* self)
 	self->nextthink = level.time + 4.0f;
 }
 
-void fire_ice_spear(edict_t* self, vec3_t start, vec3_t dir, int damage)
+void fire_ice_spear(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed)
 {
 	edict_t* projectile;
 	VectorNormalize(dir);
@@ -1352,7 +1391,7 @@ void fire_ice_spear(edict_t* self, vec3_t start, vec3_t dir, int damage)
 	VectorCopy(start, projectile->s.origin);
 	VectorCopy(dir, projectile->movedir);
 	vectoangles(dir, projectile->s.angles);
-	VectorScale(dir, 50, projectile->velocity);
+	VectorScale(dir, speed, projectile->velocity);
 	projectile->movetype = MOVETYPE_FLYMISSILE;
 	projectile->clipmask = MASK_SHOT;
 	projectile->solid = SOLID_BBOX;
@@ -1364,6 +1403,7 @@ void fire_ice_spear(edict_t* self, vec3_t start, vec3_t dir, int damage)
 	projectile->owner = self;
 	projectile->touch = ice_spear_touch;
 	projectile->dmg = damage;
+	projectile->speed = speed;
 	projectile->count = 0;
 	projectile->nextthink = level.time + 0.8f;
 	projectile->think = ice_spear_boosted;

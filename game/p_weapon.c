@@ -434,25 +434,26 @@ void DropRandomizedWeaponFromMonster(edict_t* monster)
 	gitem_t* weapon;
 	int weapon_roll;
 
-	weapon_roll = rand() % 11;
+	weapon_roll = rand() % 5;
 
 	switch (weapon_roll)
 	{
-	case 0:
+	case 0:;
 		weapon = FindItem("blaster");
 		break;
 	case 1:
 		weapon = FindItem("bfg10k");
 		break;
 	case 2:
-		weapon = FindItem("machinegun");
+		weapon = FindItem("rocket launcher");
 		break;
 	case 3:
-		weapon = FindItem("rocket launcher");
+		weapon = FindItem("machinegun");
 		break;
 	case 4:
 		weapon = FindItem("railgun");
 		break;
+	/*
 	case 5:
 		weapon = FindItem("shotgun");
 		break;
@@ -471,6 +472,7 @@ void DropRandomizedWeaponFromMonster(edict_t* monster)
 	case 10:
 		weapon = FindItem("hyperblaster");
 		break;
+	*/
 	default:
 		return;
 	}
@@ -914,17 +916,22 @@ void Weapon_RocketLauncher_Fire (edict_t *ent)
 	float	damage_radius;
 	int		radius_damage;
 
+	int projectiles;
+	int additional_projectiles;
+	int greater_additional_projectiles;
+
+	int modified_projectile_speed;
+	int greater_modified_projectile_speed;
+	int modified_speed;
+	int speed;
+
+	vec3_t projectile_angles;
+	vec3_t projectile_dir;
+	float spread;
+
 	damage = 15;
 	radius_damage = 120;
 	damage_radius = 120;
-
-	damage = ApplyWeaponModifiers(damage, &ent->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER]);
-
-	if (is_quad)
-	{
-		damage *= 4;
-		radius_damage *= 4;
-	}
 
 	AngleVectors (ent->client->v_angle, forward, right, NULL);
 
@@ -933,7 +940,88 @@ void Weapon_RocketLauncher_Fire (edict_t *ent)
 
 	VectorSet(offset, 8, 8, ent->viewheight-8);
 	P_ProjectSource (ent->client, ent->s.origin, offset, forward, right, start);
-	fire_eye_of_winter (ent, start, forward, damage, 250);
+
+	additional_projectiles = ent->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER].additional_projectiles;
+	greater_additional_projectiles = ent->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER].greater_additional_projectiles;
+	modified_projectile_speed = ent->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER].modified_projectile_speed;
+	greater_modified_projectile_speed = ent->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER].greater_modified_projectile_speed;
+
+	if (additional_projectiles > 0 && greater_additional_projectiles > 0)
+	{
+		projectiles = 5;
+	}
+	else
+	{
+		projectiles = 1 + additional_projectiles + greater_additional_projectiles;
+	}
+
+	spread = 10.0f;
+	speed = 250;
+	modified_speed = modified_projectile_speed + greater_modified_projectile_speed;
+
+	if (speed < 100)
+	{
+		speed = 100;
+	}
+
+	fire_eye_of_winter(ent, start, forward, damage, speed + modified_speed);
+
+	if (projectiles == 2)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_eye_of_winter(ent, start, projectile_dir, damage, speed + modified_speed);
+	}
+	else if (projectiles == 3)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_eye_of_winter(ent, start, projectile_dir, damage, speed + modified_speed);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_eye_of_winter(ent, start, projectile_dir, damage, speed + modified_speed);
+	}
+	else if (projectiles == 5)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread * 2;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_eye_of_winter(ent, start, projectile_dir, damage, speed + modified_speed);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_eye_of_winter(ent, start, projectile_dir, damage, speed + modified_speed);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_eye_of_winter(ent, start, projectile_dir, damage, speed + modified_speed);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread * 2;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_eye_of_winter(ent, start, projectile_dir, damage, speed + modified_speed);
+	}
+
+	damage = ApplyWeaponModifiers(damage, &ent->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER]);
+
+	if (is_quad)
+	{
+		damage *= 4;
+		radius_damage *= 4;
+	}
 
 	// send muzzle flash
 	gi.WriteByte (svc_muzzleflash);
@@ -952,7 +1040,19 @@ void Weapon_RocketLauncher_Fire (edict_t *ent)
 void Weapon_RocketLauncher (edict_t *ent)
 {
 	static int	pause_frames[]	= {25, 33, 42, 50, 0};
-	static int	fire_frames[]	= {5, 0};
+	static int	normal_fire_frames[] = { 5, 0 };
+	static int  increased_fire_frames[] = { 5, 6, 0 };
+
+	int fire_frames;
+
+	if (ent->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER].increased_attack_frame > 0)
+	{
+		fire_frames = increased_fire_frames;
+	}
+	else
+	{
+		fire_frames = normal_fire_frames;
+	}
 
 	Weapon_Generic (ent, 4, 12, 50, 54, pause_frames, fire_frames, Weapon_RocketLauncher_Fire);
 }
@@ -980,6 +1080,11 @@ void Blaster_Fire (edict_t *ent, vec3_t g_offset, int damage, qboolean hyper, in
 	vec3_t projectile_dir;
 	float spread;
 
+	int modified_projectile_speed;
+	int greater_modified_projectile_speed;
+	int modified_speed;
+	int speed;
+
 	if (is_quad)
 		damage *= 4;
 	AngleVectors (ent->client->v_angle, forward, right, NULL);
@@ -992,6 +1097,9 @@ void Blaster_Fire (edict_t *ent, vec3_t g_offset, int damage, qboolean hyper, in
 
 	additional_projectiles = ent->client->pers.weapon_mods[WEAP_BLASTER].additional_projectiles;
 	greater_additional_projectiles = ent->client->pers.weapon_mods[WEAP_BLASTER].greater_additional_projectiles;
+	modified_projectile_speed = ent->client->pers.weapon_mods[WEAP_BLASTER].modified_projectile_speed;
+	greater_modified_projectile_speed = ent->client->pers.weapon_mods[WEAP_BLASTER].greater_modified_projectile_speed;
+
 
 	if (additional_projectiles > 0 && greater_additional_projectiles > 0)
 	{
@@ -1003,7 +1111,15 @@ void Blaster_Fire (edict_t *ent, vec3_t g_offset, int damage, qboolean hyper, in
 	}
 
 	spread = 10.0f;
-	fire_explosive_blaster(ent, start, forward, damage, 650, EF_BLASTER, false);
+	speed = 650;
+	modified_speed = modified_projectile_speed + greater_modified_projectile_speed;
+
+	if (speed < 100)
+	{
+		speed = 100;
+	}
+
+	fire_explosive_blaster(ent, start, forward, damage, speed + modified_speed, EF_BLASTER, false);
 
 	if (projectiles == 2)
 	{
@@ -1011,7 +1127,7 @@ void Blaster_Fire (edict_t *ent, vec3_t g_offset, int damage, qboolean hyper, in
 		projectile_angles[YAW] += spread;
 		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
 
-		fire_explosive_blaster(ent, start, projectile_dir, damage, 650, EF_BLASTER, false);
+		fire_explosive_blaster(ent, start, projectile_dir, damage, speed + modified_speed, EF_BLASTER, false);
 	}
 	else if (projectiles == 3)
 	{
@@ -1019,13 +1135,13 @@ void Blaster_Fire (edict_t *ent, vec3_t g_offset, int damage, qboolean hyper, in
 		projectile_angles[YAW] -= spread;
 		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
 
-		fire_explosive_blaster(ent, start, projectile_dir, damage, 650, EF_BLASTER, false);
+		fire_explosive_blaster(ent, start, projectile_dir, damage, speed + modified_speed, EF_BLASTER, false);
 
 		VectorCopy(ent->client->v_angle, projectile_angles);
 		projectile_angles[YAW] += spread;
 		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
 
-		fire_explosive_blaster(ent, start, projectile_dir, damage, 650, EF_BLASTER, false);
+		fire_explosive_blaster(ent, start, projectile_dir, damage, speed + modified_speed, EF_BLASTER, false);
 	}
 	else if (projectiles == 5)
 	{
@@ -1033,25 +1149,25 @@ void Blaster_Fire (edict_t *ent, vec3_t g_offset, int damage, qboolean hyper, in
 		projectile_angles[YAW] -= spread * 2;
 		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
 
-		fire_explosive_blaster(ent, start, projectile_dir, damage, 650, EF_BLASTER, false);
+		fire_explosive_blaster(ent, start, projectile_dir, damage, speed + modified_speed, EF_BLASTER, false);
 
 		VectorCopy(ent->client->v_angle, projectile_angles);
 		projectile_angles[YAW] -= spread;
 		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
 
-		fire_explosive_blaster(ent, start, projectile_dir, damage, 650, EF_BLASTER, false);
+		fire_explosive_blaster(ent, start, projectile_dir, damage, speed + modified_speed, EF_BLASTER, false);
 
 		VectorCopy(ent->client->v_angle, projectile_angles);
 		projectile_angles[YAW] += spread;
 		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
 
-		fire_explosive_blaster(ent, start, projectile_dir, damage, 650, EF_BLASTER, false);
+		fire_explosive_blaster(ent, start, projectile_dir, damage, speed + modified_speed, EF_BLASTER, false);
 
 		VectorCopy(ent->client->v_angle, projectile_angles);
 		projectile_angles[YAW] += spread * 2;
 		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
 
-		fire_explosive_blaster(ent, start, projectile_dir, damage, 650, EF_BLASTER, false);
+		fire_explosive_blaster(ent, start, projectile_dir, damage, speed + modified_speed, EF_BLASTER, false);
 	}
 
 	gi.WriteByte (svc_muzzleflash);
@@ -1085,7 +1201,19 @@ void Weapon_Blaster_Fire (edict_t *ent)
 void Weapon_Blaster (edict_t *ent)
 {
 	static int	pause_frames[]	= {19, 32, 0};
-	static int	fire_frames[]	= {5, 0};
+	static int	normal_fire_frames[]	= {5, 0};
+	static int  increased_fire_frames[] = { 5, 6, 0 };
+
+	int fire_frames;
+
+	if (ent->client->pers.weapon_mods[WEAP_BLASTER].increased_attack_frame > 0)
+	{
+		fire_frames = increased_fire_frames;
+	}
+	else
+	{
+		fire_frames = normal_fire_frames;
+	}
 
 	Weapon_Generic (ent, 4, 8, 52, 55, pause_frames, fire_frames, Weapon_Blaster_Fire);
 }
@@ -1186,6 +1314,19 @@ void Machinegun_Fire (edict_t *ent)
 	int			kick = 2;
 	vec3_t		offset;
 
+	int projectiles;
+	int additional_projectiles;
+	int greater_additional_projectiles;
+
+	vec3_t projectile_angles;
+	vec3_t projectile_dir;
+	float spread;
+
+	int modified_projectile_speed;
+	int greater_modified_projectile_speed;
+	int modified_speed;
+	int speed;
+
 	if (!(ent->client->buttons & BUTTON_ATTACK))
 	{
 		ent->client->machinegun_shots = 0;
@@ -1239,7 +1380,79 @@ void Machinegun_Fire (edict_t *ent)
 	AngleVectors (angles, forward, right, NULL);
 	VectorSet(offset, 0, 8, ent->viewheight-8);
 	P_ProjectSource (ent->client, ent->s.origin, offset, forward, right, start);
-	fire_ice_spear(ent, start, forward, damage);
+
+	additional_projectiles = ent->client->pers.weapon_mods[WEAP_MACHINEGUN].additional_projectiles;
+	greater_additional_projectiles = ent->client->pers.weapon_mods[WEAP_MACHINEGUN].greater_additional_projectiles;
+	modified_projectile_speed = ent->client->pers.weapon_mods[WEAP_MACHINEGUN].modified_projectile_speed;
+	greater_modified_projectile_speed = ent->client->pers.weapon_mods[WEAP_MACHINEGUN].greater_modified_projectile_speed;
+
+	if (additional_projectiles > 0 && greater_additional_projectiles > 0)
+	{
+		projectiles = 5;
+	}
+	else
+	{
+		projectiles = 1 + additional_projectiles + greater_additional_projectiles;
+	}
+
+	spread = 10.0f;
+	speed = 50;
+	modified_speed = modified_projectile_speed + greater_modified_projectile_speed;
+
+	if (speed < 50)
+	{
+		speed = 5;
+	}
+	fire_ice_spear(ent, start, forward, damage, speed + modified_speed);
+
+	if (projectiles == 2)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_ice_spear(ent, start, projectile_dir, damage, speed + modified_speed);
+	}
+	else if (projectiles == 3)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_ice_spear(ent, start, projectile_dir, damage, speed + modified_speed);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_ice_spear(ent, start, projectile_dir, damage, speed + modified_speed);
+	}
+	else if (projectiles == 5)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread * 2;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_ice_spear(ent, start, projectile_dir, damage, speed + modified_speed);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_ice_spear(ent, start, projectile_dir, damage, speed + modified_speed);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_ice_spear(ent, start, projectile_dir, damage, speed + modified_speed);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread * 2;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_ice_spear(ent, start, projectile_dir, damage, speed + modified_speed);
+	}
 
 	gi.WriteByte (svc_muzzleflash);
 	gi.WriteShort (ent-g_edicts);
@@ -1267,8 +1480,19 @@ void Machinegun_Fire (edict_t *ent)
 void Weapon_Machinegun (edict_t *ent)
 {
 	static int	pause_frames[]	= {23, 45, 0};
-	static int	fire_frames[]	= {5, 0};
+	static int	normal_fire_frames[] = { 5, 0 };
+	static int  increased_fire_frames[] = { 4, 5, 0 };
 
+	int fire_frames;
+
+	if (ent->client->pers.weapon_mods[WEAP_MACHINEGUN].increased_attack_frame > 0)
+	{
+		fire_frames = increased_fire_frames;
+	}
+	else
+	{
+		fire_frames = normal_fire_frames;
+	}
 	Weapon_Generic (ent, 3, 5, 45, 49, pause_frames, fire_frames, Machinegun_Fire);
 }
 
@@ -1534,21 +1758,17 @@ void weapon_railgun_fire (edict_t *ent)
 	vec3_t		offset;
 	int			damage;
 
-	if (deathmatch->value)
-	{	// normal damage is too extreme in dm
-		damage = 100;
-	}
-	else
-	{
-		damage = 5;
-	}
+	int projectiles;
+	int additional_projectiles;
+	int greater_additional_projectiles;
 
-	damage = ApplyWeaponModifiers(damage, &ent->client->pers.weapon_mods[WEAP_RAILGUN]);
+	vec3_t projectile_angles;
+	vec3_t projectile_dir;
+	float spread;
 
-	if (is_quad)
-	{
-		damage *= 4;
-	}
+	int modified_projectile_speed;
+	int greater_modified_projectile_speed;
+	int modified_speed;
 
 	if (!(ent->client->buttons & BUTTON_ATTACK))
 	{
@@ -1563,11 +1783,96 @@ void weapon_railgun_fire (edict_t *ent)
 
 		return;
 	}
+
+	if (deathmatch->value)
+	{	// normal damage is too extreme in dm
+		damage = 100;
+	}
+	else
+	{
+		damage = 5;
+	}
+
+	damage = ApplyWeaponModifiers(damage, &ent->client->pers.weapon_mods[WEAP_RAILGUN]);
+
+
+	if (is_quad)
+	{
+		damage *= 4;
+	}
 	
 	AngleVectors (ent->client->v_angle, forward, right, NULL);
 	VectorSet(offset, 0, 7,  ent->viewheight-8);
 	P_ProjectSource (ent->client, ent->s.origin, offset, forward, right, start);
+
+	additional_projectiles = ent->client->pers.weapon_mods[WEAP_RAILGUN].additional_projectiles;
+	greater_additional_projectiles = ent->client->pers.weapon_mods[WEAP_RAILGUN].greater_additional_projectiles;
+	modified_projectile_speed = ent->client->pers.weapon_mods[WEAP_RAILGUN].modified_projectile_speed;
+	greater_modified_projectile_speed = ent->client->pers.weapon_mods[WEAP_RAILGUN].greater_modified_projectile_speed;
+
+	if (additional_projectiles > 0 && greater_additional_projectiles > 0)
+	{
+		projectiles = 5;
+	}
+	else
+	{
+		projectiles = 1 + additional_projectiles + greater_additional_projectiles;
+	}
+
+	spread = 10.0f;
+	modified_speed = modified_projectile_speed + greater_modified_projectile_speed;
+	damage *= 1.0f + (modified_speed / 1000.0f);
+
 	fire_scorching_ray(ent, start, forward, damage);
+
+	if (projectiles == 2)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_scorching_ray(ent, start, projectile_dir, damage);
+	}
+	else if (projectiles == 3)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_scorching_ray(ent, start, projectile_dir, damage);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_scorching_ray(ent, start, projectile_dir, damage);
+	}
+	else if (projectiles == 5)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread * 2;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_scorching_ray(ent, start, projectile_dir, damage);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_scorching_ray(ent, start, projectile_dir, damage);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_scorching_ray(ent, start, projectile_dir, damage);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread * 2;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_scorching_ray(ent, start, projectile_dir, damage);
+	}
 
 	gi.WriteByte (svc_muzzleflash);
 	gi.WriteShort (ent-g_edicts);
@@ -1598,9 +1903,24 @@ void weapon_railgun_fire (edict_t *ent)
 void Weapon_Railgun (edict_t *ent)
 {
 	static int	pause_frames[]	= {56, 0};
-	static int	fire_frames[]	= {4, 5, 6, 7, 0};
+	static int	normal_fire_frames[] = { 4, 5, 6, 7, 0 };
+	static int  increased_fire_frames[] = { 4, 5, 6, 7, 8, 0 };
 
-	Weapon_Generic (ent, 3, 7, 56, 61, pause_frames, fire_frames, weapon_railgun_fire);
+	int fire_frames;
+	int fire_last;
+
+	if (ent->client->pers.weapon_mods[WEAP_RAILGUN].increased_attack_frame > 0)
+	{
+		fire_frames = increased_fire_frames;
+		fire_last = 8;
+	}
+	else
+	{
+		fire_frames = normal_fire_frames;
+		fire_last = 7;
+	}
+
+	Weapon_Generic(ent, 3, fire_last, 56, 61, pause_frames, fire_frames, weapon_railgun_fire);
 }
 
 
@@ -1618,10 +1938,28 @@ void weapon_bfg_fire (edict_t *ent)
 	vec3_t	forward, right;
 	int		damage;
 
+	int projectiles;
+	int additional_projectiles;
+	int greater_additional_projectiles;
+
+	vec3_t projectile_angles;
+	vec3_t projectile_dir;
+	float spread;
+
+	int modified_projectile_speed;
+	int greater_modified_projectile_speed;
+	int modified_speed;
+	int speed;
+
 	if (deathmatch->value)
 		damage = 200;
 	else
 		damage = 5;
+
+	damage = ApplyWeaponModifiers(damage, &ent->client->pers.weapon_mods[WEAP_BFG]);
+
+	if (is_quad)
+		damage *= 4;
 
 	if (ent->client->ps.gunframe == 9)
 	{
@@ -1645,11 +1983,6 @@ void weapon_bfg_fire (edict_t *ent)
 		return;
 	}
 
-	damage = ApplyWeaponModifiers(damage, &ent->client->pers.weapon_mods[WEAP_BFG]);
-
-	if (is_quad)
-		damage *= 4;
-
 	AngleVectors (ent->client->v_angle, forward, right, NULL);
 
 	VectorScale (forward, -2, ent->client->kick_origin);
@@ -1661,29 +1994,82 @@ void weapon_bfg_fire (edict_t *ent)
 
 	VectorSet(offset, 8, 8, ent->viewheight-8);
 	P_ProjectSource (ent->client, ent->s.origin, offset, forward, right, start);
+
+	additional_projectiles = ent->client->pers.weapon_mods[WEAP_BFG].additional_projectiles;
+	greater_additional_projectiles = ent->client->pers.weapon_mods[WEAP_BFG].greater_additional_projectiles;
+	modified_projectile_speed = ent->client->pers.weapon_mods[WEAP_BFG].modified_projectile_speed;
+	greater_modified_projectile_speed = ent->client->pers.weapon_mods[WEAP_BFG].greater_modified_projectile_speed;
+
+	if (additional_projectiles > 0 && greater_additional_projectiles > 0)
+	{
+		projectiles = 5;
+	}
+	else
+	{
+		projectiles = 1 + additional_projectiles + greater_additional_projectiles;
+	}
+
+	spread = 10.0f;
+	speed = 300;
+	modified_speed = modified_projectile_speed + greater_modified_projectile_speed;
+
+	if (speed < 100)
+	{
+		speed = 100;
+	}
+	fire_spark(ent, start, forward, damage, speed + modified_speed);
+	fire_spark(ent, start, forward, damage, speed + modified_speed);
+	fire_spark(ent, start, forward, damage, speed + modified_speed);
+
+	if (projectiles == 2)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_spark(ent, start, projectile_dir, damage, speed + modified_speed);
+	}
+	else if (projectiles == 3)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_spark(ent, start, projectile_dir, damage, speed + modified_speed);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_spark(ent, start, projectile_dir, damage, speed + modified_speed);
+	}
+	else if (projectiles == 5)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread * 2;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_spark(ent, start, projectile_dir, damage, speed + modified_speed);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_spark(ent, start, projectile_dir, damage, speed + modified_speed);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_spark(ent, start, projectile_dir, damage, speed + modified_speed);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread * 2;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_spark(ent, start, projectile_dir, damage, speed + modified_speed);
+	}
 	
-
-	start[0] += forward[0] + 10;
-	start[1] += forward[1] + 10;
-	start[2] += forward[2] + 10;
-	fire_spark(ent, start, forward, damage, 300);
-
-	start[0] += forward[0] + 10;
-	start[1] += forward[1] + 10;
-	start[2] += forward[2] + 10;
-	start[0] += right[0] + (crandom() * 10);
-	start[1] += right[1] + (crandom() * 10);
-	start[2] += right[2] + (crandom() * 10);
-	fire_spark(ent, start, forward, damage, 300);
-
-	start[0] += forward[0] + 10;
-	start[1] += forward[1] + 10;
-	start[2] += forward[2] + 10;
-	start[0] -= right[0] + (crandom() * 10);
-	start[1] -= right[1] + (crandom() * 10);
-	start[2] -= right[2] + (crandom() * 10);
-	fire_spark(ent, start, forward, damage, 300);
-
 	ent->client->ps.gunframe++;
 
 	PlayerNoise(ent, start, PNOISE_WEAPON);
@@ -1695,8 +2081,19 @@ void weapon_bfg_fire (edict_t *ent)
 void Weapon_BFG (edict_t *ent)
 {
 	static int	pause_frames[]	= {19, 32, 0};
-	static int	fire_frames[]	= {5, 0};
+	static int	normal_fire_frames[] = { 5, 0 };
+	static int  increased_fire_frames[] = { 5, 6, 0 };
 
+	int fire_frames;
+
+	if (ent->client->pers.weapon_mods[WEAP_RAILGUN].increased_attack_frame > 0)
+	{
+		fire_frames = increased_fire_frames;
+	}
+	else
+	{
+		fire_frames = normal_fire_frames;
+	}
 	Weapon_Generic (ent, 4, 8, 32, 58, pause_frames, fire_frames, weapon_bfg_fire);
 }
 
