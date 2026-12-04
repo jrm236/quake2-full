@@ -120,7 +120,7 @@ typedef struct
 	int added_cold_damage;
 	int added_lightning_damage;
 	int greater_added_fire_damage;
-	int greater_added_cold_damage;
+	int greater_added_cold_damage;	
 	int greater_added_lightning_damage;
 	int increased_damage;
 	int greater_increased_damage;
@@ -129,6 +129,8 @@ typedef struct
 	int modified_projectile_speed;
 	int greater_modified_projectile_speed;
 	int increased_attack_frame;
+	int	inflict_poison;
+	int	greater_inflict_poison;
 
 	weapon_rarity_tier_t rarity;
 	int rolled_modifiers[4];
@@ -150,6 +152,8 @@ typedef enum
 	MODIFIER_MODIFIED_PROJECTILE_SPEED,
 	MODIFIER_GREATER_MODIFIED_PROJECTILE_SPEED,
 	MODIFIER_INCREASED_ATTACK_FRAME,
+	MODIFIER_INFLICT_POISON,
+	MODIFIER_GREATER_INFLICT_POISON,
 	MODIFIER_COUNT
 } weapon_modifiers_type_t;
 
@@ -787,6 +791,9 @@ void fire_ice_spear(edict_t* self, vec3_t start, vec3_t dir, int damage, int spe
 void fire_scorching_ray(edict_t* self, vec3_t start, vec3_t dir, int damage);
 void fire_spark(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed);
 
+// Added for ailments
+void InflictPoison(edict_t* targ, edict_t* attacker, weapon_modifiers_t* mods, int inflict_chance);
+
 // Added for weapon mods
 void ClearWeaponModifiers(weapon_modifiers_t* mods);
 int  ApplyWeaponModifiers(int base_damage, weapon_modifiers_t* mods);
@@ -1026,6 +1033,12 @@ struct gclient_s
 
 	edict_t		*chase_target;		// player we are chasing
 	qboolean	update_chase;		// need to update chase info?
+
+	// Added for my mod
+	// Enemy Health Bar
+	float		last_damaged_enemy_time;
+	int			last_enemy_health;
+	int			last_enemy_max_health;
 };
 
 
@@ -1177,6 +1190,13 @@ struct edict_s
 	moveinfo_t		moveinfo;
 	monsterinfo_t	monsterinfo;
 
-	// Added for weapon mod
+	// Added for my mod
+	// Weapon Mods
 	weapon_modifiers_t weapon_mods;
+
+	// Ailments
+	edict_t*	poison_attacker;
+	float		poison_total_duration;
+	float		next_poison_damage_instance;
+	int			poison_damage;
 };

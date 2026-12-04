@@ -943,6 +943,8 @@ void ClearWeaponModifiers(weapon_modifiers_t* mods)
 	mods->modified_projectile_speed = 0;
 	mods->greater_modified_projectile_speed = 0;
 	mods->increased_attack_frame = 0;
+	mods->inflict_poison = 0;
+	mods->greater_inflict_poison = 0;
 
 	mods->rarity = WEAPON_RARITY_NORMAL;
 	mods->modifier_count = 0;
@@ -1036,6 +1038,12 @@ void SetRandomRolledWeaponModifier(weapon_modifiers_t* mods, int modifier)
 	case MODIFIER_INCREASED_ATTACK_FRAME:
 		mods->increased_attack_frame = 1;
 		break;
+	case MODIFIER_INFLICT_POISON:
+		mods->inflict_poison = 15;
+		break;
+	case MODIFIER_GREATER_INFLICT_POISON:
+		mods->greater_inflict_poison = 35;
+		break;
 	}
 }
 
@@ -1069,11 +1077,17 @@ char* GetModifierName(int modifier)
 		return "Greater Modified Projectile Speed";
 	case MODIFIER_INCREASED_ATTACK_FRAME:
 		return "Increased Attack Frame";
+	case MODIFIER_INFLICT_POISON:
+		return "Chance To Poison";
+	case MODIFIER_GREATER_INFLICT_POISON:
+		return "Greater Chance To Poison";
 	}
 }
 
 qboolean HasWeaponModifier(weapon_modifiers_t* mods, int modifier)
 {
+	int i;
+
 	switch (modifier)
 	{
 	case MODIFIER_ADDED_FIRE_DAMAGE:
@@ -1097,25 +1111,29 @@ qboolean HasWeaponModifier(weapon_modifiers_t* mods, int modifier)
 	case MODIFIER_GREATER_ADDITIONAL_PROJECTILES:
 		return mods->greater_additional_projectiles > 0;
 	case MODIFIER_MODIFIED_PROJECTILE_SPEED:
-		if (mods->modified_projectile_speed > 0);
+		for (i = 0; i < mods->modifier_count; i++)
 		{
-			return mods->modified_projectile_speed > 0;
+			if (mods->rolled_modifiers[i] == MODIFIER_MODIFIED_PROJECTILE_SPEED)
+			{
+				return true;
+			}
 		}
-		if (mods->modified_projectile_speed < 0);
-		{
-			return true;
-		}
+		return false;
 	case MODIFIER_GREATER_MODIFIED_PROJECTILE_SPEED:
-		if (mods->greater_modified_projectile_speed > 0);
+		for (i = 0; i < mods->modifier_count; i++)
 		{
-			return mods->greater_modified_projectile_speed > 0;
+			if (mods->rolled_modifiers[i] == MODIFIER_GREATER_MODIFIED_PROJECTILE_SPEED)
+			{
+				return true;
+			}
 		}
-		if (mods->greater_modified_projectile_speed < 0);
-		{
-			return true;
-		}
+		return false;
 	case MODIFIER_INCREASED_ATTACK_FRAME:
 		return mods->increased_attack_frame > 0;
+	case MODIFIER_INFLICT_POISON:
+		return mods->inflict_poison > 0;
+	case MODIFIER_GREATER_INFLICT_POISON:
+		return mods->greater_inflict_poison > 0;
 	}
 
 
@@ -1156,6 +1174,46 @@ weapon_rarity_tier_t RollWeaponRarity(void)
 		return WEAPON_RARITY_RARE;
 	}
 }
+/*
+=================
+Weapons & Ailments
+=================
+*/
+
+/*
+=================
+Ailments
+=================
+*/
+
+void InflictPoison(edict_t* targ, edict_t* attacker, weapon_modifiers_t* mods, int inflict_chance)
+{
+	int poison_chance;
+	int inflict_roll;
+
+	poison_chance = inflict_chance;
+	poison_chance += mods->inflict_poison + mods->greater_inflict_poison;
+	inflict_roll = rand() % 100;
+
+	if (poison_chance >= 100)
+	{
+		poison_chance = 100;
+	}
+
+	if (poison_chance <= 0)
+	{
+		return;
+	}
+
+	if (inflict_roll < poison_chance)
+	{
+		targ->poison_total_duration = level.time + 7.0f;
+		targ->next_poison_damage_instance = level.time + 1.0f;
+		targ->poison_damage = 20;
+		targ->poison_attacker = attacker;
+	}
+
+}
 
 /*
 =================
@@ -1177,6 +1235,7 @@ void explosive_blaster_touch(edict_t* self, edict_t* other, cplane_t* plane, csu
 	if (other->takedamage)
 	{
 		T_Damage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, self->dmg, 1, DAMAGE_ENERGY, MOD_BLASTER);
+		InflictPoison(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_BLASTER], 0);
 	}
 
 	T_RadiusDamage(self, self->owner, self->radius_dmg, other, self->dmg_radius, MOD_G_SPLASH);
@@ -1255,6 +1314,7 @@ void eye_of_winter_touch(edict_t* self, edict_t* other, cplane_t* plane, csurfac
 	if (other->takedamage)
 	{
 		T_Damage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, self->dmg, 0, DAMAGE_ENERGY, MOD_BLASTER);
+		InflictPoison(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER], 0);
 	}
 
 	gi.WriteByte(svc_temp_entity);
@@ -1358,6 +1418,7 @@ void ice_spear_touch(edict_t* self, edict_t* other, cplane_t* plane, csurface_t*
 	if (other->takedamage)
 	{
 		T_Damage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, self->dmg, 0, DAMAGE_ENERGY, MOD_BLASTER);
+		InflictPoison(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_MACHINEGUN], 0);
 
 		if (self->count == 1)
 		{
@@ -1429,6 +1490,7 @@ void fire_scorching_ray(edict_t* self, vec3_t start, vec3_t dir, int damage)
 	if (tr.ent && tr.ent->takedamage)
 	{
 		T_Damage(tr.ent, self, self, dir, tr.endpos, tr.plane.normal, damage, 0, DAMAGE_ENERGY, MOD_BLASTER);
+		InflictPoison(tr.ent, self, &self->client->pers.weapon_mods[WEAP_RAILGUN], 0);
 	}
 
 	gi.WriteByte(svc_temp_entity);
@@ -1464,7 +1526,8 @@ void spark_touch(edict_t* self, edict_t* other, cplane_t* plane, csurface_t* sur
 	if (other->takedamage)
 	{
 		T_Damage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, self->dmg, 0, DAMAGE_ENERGY, MOD_BLASTER);
-		
+		InflictPoison(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_BFG], 0);
+
 		G_FreeEdict(self);
 		return;
 	}

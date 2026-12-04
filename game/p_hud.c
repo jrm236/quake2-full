@@ -315,6 +315,16 @@ void HelpComputer (edict_t *ent)
 
 	// send the layout
 	Com_sprintf (string, sizeof(string),
+		
+		// Mod Help Screen
+		"xv 90 yv 215 string2 \"----MOD INFO----\" "
+		"xv 0 yv 240 string2 \"Kill Enemies To Find Random Weapons\" "
+		"xv 0 yv 260 string2 \"Weapons Have Different Rarity Tiers\" "
+		"xv 0 yv 280 string2 \"Picking Up A Weapon Replaces Your Current One In The Slot\" "
+		"xv 80 yv 300 string2 \"----RARITY TIERS----\" "
+		"xv 50 yv 320 string2 \" NORMAL     MAGIC    RARE\" "
+		"xv 50 yv 335 string2 \" 0 MODS     2 MODS    4 MODS\" "
+
 		"xv 32 yv 8 picn help "			// background
 		"xv 202 yv 12 string2 \"%s\" "		// skill
 		"xv 0 yv 24 cstring2 \"%s\" "		// level name
@@ -374,6 +384,10 @@ void Cmd_Help_f (edict_t *ent)
 G_SetStats
 ===============
 */
+
+// Added for my mod
+#define ENEMY_HEALTH_DISPLAY_TIME 7.0f
+
 void G_SetStats (edict_t *ent)
 {
 	gitem_t		*item;
@@ -386,6 +400,18 @@ void G_SetStats (edict_t *ent)
 	ent->client->ps.stats[STAT_HEALTH_ICON] = level.pic_health;
 	ent->client->ps.stats[STAT_HEALTH] = ent->health;
 
+	// Added for my mod
+	if (level.time - ent->client->last_damaged_enemy_time <= ENEMY_HEALTH_DISPLAY_TIME)
+	{
+		ent->client->ps.stats[STAT_ENEMY_HEALTH] = ent->client->last_enemy_health;
+		ent->client->ps.stats[STAT_ENEMY_MAX_HEALTH] = ent->client->last_enemy_max_health;
+	}
+	else
+	{
+		ent->client->ps.stats[STAT_ENEMY_HEALTH] = 0;
+		ent->client->ps.stats[STAT_ENEMY_MAX_HEALTH] = 0;
+		ent->client->ps.stats[STAT_ENEMY_NAME] = 0;
+	}
 	//
 	// ammo
 	//

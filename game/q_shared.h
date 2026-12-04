@@ -1009,6 +1009,11 @@ typedef enum
 #define STAT_CHASE				16
 #define STAT_SPECTATOR			17
 
+// Added for my mod
+#define STAT_ENEMY_HEALTH		18
+#define STAT_ENEMY_MAX_HEALTH	19	
+#define STAT_ENEMY_NAME			20
+
 #define	MAX_STATS				32
 
 
@@ -1109,6 +1114,9 @@ ROGUE - VERSIONS
 #define	CS_PLAYERSKINS		(CS_ITEMS+MAX_ITEMS)
 #define CS_GENERAL			(CS_PLAYERSKINS+MAX_CLIENTS)
 #define	MAX_CONFIGSTRINGS	(CS_GENERAL+MAX_GENERAL)
+
+// Added for my mod
+#define CS_ENEMY_NAME		(CS_GENERAL + 1)
 
 
 //==============================================

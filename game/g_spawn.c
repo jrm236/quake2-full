@@ -600,6 +600,13 @@ void SpawnEntities (char *mapname, char *entities, char *spawnpoint)
 		}
 
 		ED_CallSpawn (ent);
+
+		//Added for my mod
+		if (ent->classname && !strncmp(ent->classname, "monster_", 8))
+		{
+			ent->health += 100;
+			ent->max_health = ent->health;
+		}
 	}	
 
 	gi.dprintf ("%i entities inhibited\n", inhibit);
@@ -701,6 +708,22 @@ char *single_statusbar =
 "	xv	148 "
 "	pic	11 "
 "endif "
+
+// Added for my mod
+// Enemy HP bar
+"if 19 "
+"	yt	8"
+"	xv	110"
+"	stat_string	20"
+"	yt	16"
+"	xv	108"
+"	num 3	18"
+"	xv	164"
+"	string \"/ \""
+"	xv	168"
+"	num	3	19"
+"endif "
+	
 ;
 
 char *dm_statusbar =

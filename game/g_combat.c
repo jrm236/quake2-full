@@ -493,6 +493,26 @@ void T_Damage (edict_t *targ, edict_t *inflictor, edict_t *attacker, vec3_t dir,
 
 
 		targ->health = targ->health - take;
+
+		// Added for my mod
+		if (targ->classname && !strncmp(targ->classname, "monster_", 8) && attacker && attacker->client && take > 0)
+		{
+
+			attacker->client->last_damaged_enemy_time = level.time;
+
+			if (targ->health <= 0)
+			{
+				attacker->client->last_enemy_health = 0;
+			}
+			else
+			{
+				attacker->client->last_enemy_health = targ->health;
+			}
+
+			attacker->client->last_enemy_max_health = targ->max_health;
+			gi.configstring(CS_ENEMY_NAME, targ->classname);
+			attacker->client->ps.stats[STAT_ENEMY_NAME] = CS_ENEMY_NAME;
+		}
 			
 		if (targ->health <= 0)
 		{

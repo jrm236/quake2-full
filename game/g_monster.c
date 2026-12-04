@@ -427,6 +427,20 @@ void monster_think (edict_t *self)
 	M_CatagorizePosition (self);
 	M_WorldEffects (self);
 	M_SetEffects (self);
+
+	//Added for my mod
+	//Poison damage
+	if (self->poison_total_duration > level.time && level.time >= self->next_poison_damage_instance)
+	{
+		if (self->poison_attacker && self->poison_attacker->inuse)
+		{
+			T_Damage(self, self, self->poison_attacker, vec3_origin, self->s.origin, vec3_origin, self->poison_damage, 0, DAMAGE_NO_KNOCKBACK, NULL);
+		}
+
+		self->next_poison_damage_instance = level.time + 1.0f;
+
+	}
+
 }
 
 
