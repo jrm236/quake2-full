@@ -499,6 +499,12 @@ qboolean Pickup_Ammo (edict_t *ent, edict_t *other)
 	if (!Add_Ammo (other, ent->item, count))
 		return false;
 
+	//Added for my mod
+	if ((ent->spawnflags = DROPPED_ITEM) && ent->item->weapmodel == WEAP_GRENADES)
+	{
+		other->client->pers.weapon_mods[WEAP_GRENADES] = ent->weapon_mods;
+	}
+
 	if (weapon && !oldcount)
 	{
 		if (other->client->pers.weapon != ent->item && ( !deathmatch->value || other->client->pers.weapon == FindItem("blaster") ) )

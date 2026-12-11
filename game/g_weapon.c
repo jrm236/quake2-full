@@ -945,6 +945,14 @@ void ClearWeaponModifiers(weapon_modifiers_t* mods)
 	mods->increased_attack_frame = 0;
 	mods->inflict_poison = 0;
 	mods->greater_inflict_poison = 0;
+	mods->inflict_chill = 0;
+	mods->greater_inflict_chill = 0;
+	mods->inflict_ignite = 0;
+	mods->greater_inflict_ignite = 0;
+	mods->inflict_shock = 0;
+	mods->greater_inflict_shock = 0;
+	mods->inflict_sunder = 0;
+	mods->greater_inflict_sunder = 0;
 
 	mods->rarity = WEAPON_RARITY_NORMAL;
 	mods->modifier_count = 0;
@@ -1044,6 +1052,30 @@ void SetRandomRolledWeaponModifier(weapon_modifiers_t* mods, int modifier)
 	case MODIFIER_GREATER_INFLICT_POISON:
 		mods->greater_inflict_poison = 35;
 		break;
+	case MODIFIER_INFLICT_CHILL:
+		mods->inflict_chill = 15;
+		break;
+	case MODIFIER_GREATER_INFLICT_CHILL:
+		mods->greater_inflict_chill = 35;
+		break;
+	case MODIFIER_INFLICT_IGNITE:
+		mods->inflict_ignite = 15;
+		break;
+	case MODIFIER_GREATER_INFLICT_IGNITE:
+		mods->greater_inflict_ignite = 35;
+		break;
+	case MODIFIER_INFLICT_SHOCK:
+		mods->inflict_shock = 15;
+		break;
+	case MODIFIER_GREATER_INFLICT_SHOCK:
+		mods->greater_inflict_shock = 35;
+		break;
+	case MODIFIER_INFLICT_SUNDER:
+		mods->inflict_sunder = 15;
+		break;
+	case MODIFIER_GREATER_INFLICT_SUNDER:
+		mods->greater_inflict_sunder = 35;
+		break;
 	}
 }
 
@@ -1081,6 +1113,22 @@ char* GetModifierName(int modifier)
 		return "Chance To Poison";
 	case MODIFIER_GREATER_INFLICT_POISON:
 		return "Greater Chance To Poison";
+	case MODIFIER_INFLICT_CHILL:
+		return "Chance To Chill";
+	case MODIFIER_GREATER_INFLICT_CHILL:
+		return "Greater Chance To Chill";
+	case MODIFIER_INFLICT_IGNITE:
+		return "Chance To Ignite";
+	case MODIFIER_GREATER_INFLICT_IGNITE:
+		return "Greater Chance To Ignite";
+	case MODIFIER_INFLICT_SHOCK:
+		return "Chance To Shock";
+	case MODIFIER_GREATER_INFLICT_SHOCK:
+		return "Greater Chance To Shock";
+	case MODIFIER_INFLICT_SUNDER:
+		return "Chance To SUNDER";
+	case MODIFIER_GREATER_INFLICT_SUNDER:
+		return "Greater Chance To Sunder";
 	}
 }
 
@@ -1134,6 +1182,22 @@ qboolean HasWeaponModifier(weapon_modifiers_t* mods, int modifier)
 		return mods->inflict_poison > 0;
 	case MODIFIER_GREATER_INFLICT_POISON:
 		return mods->greater_inflict_poison > 0;
+	case MODIFIER_INFLICT_CHILL:
+		return mods->inflict_chill > 0;
+	case MODIFIER_GREATER_INFLICT_CHILL:
+		return mods->greater_inflict_chill > 0;
+	case MODIFIER_INFLICT_IGNITE:
+		return mods->inflict_ignite > 0;
+	case MODIFIER_GREATER_INFLICT_IGNITE:
+		return mods->greater_inflict_ignite > 0;
+	case MODIFIER_INFLICT_SHOCK:
+		return mods->inflict_shock > 0;
+	case MODIFIER_GREATER_INFLICT_SHOCK:
+		return mods->greater_inflict_shock > 0;
+	case MODIFIER_INFLICT_SUNDER:
+		return mods->inflict_sunder > 0;
+	case MODIFIER_GREATER_INFLICT_SUNDER:
+		return mods->greater_inflict_sunder > 0;
 	}
 
 
@@ -1215,6 +1279,87 @@ void InflictPoison(edict_t* targ, edict_t* attacker, weapon_modifiers_t* mods, i
 
 }
 
+void InflictChill(edict_t* targ, weapon_modifiers_t* mods, int inflict_chance)
+{
+	int chill_chance;
+	int inflict_roll;
+
+	chill_chance = inflict_chance;
+	chill_chance += mods->inflict_chill + mods->greater_inflict_chill;
+	inflict_roll = rand() % 100;
+
+	if (chill_chance >= 100)
+	{
+		chill_chance = 100;
+	}
+
+	if (chill_chance <= 0)
+	{
+		return;
+	}
+
+	if (inflict_roll < chill_chance)
+	{
+		targ->chill_total_duration = level.time + 7.0f;
+		targ->chill_slow_power = 0.25f;
+	}
+}
+
+void InflictIgnite(edict_t* targ, edict_t* attacker, weapon_modifiers_t* mods, int inflict_chance)
+{
+	int ignite_chance;
+	int inflict_roll;
+
+	ignite_chance = inflict_chance;
+	ignite_chance += mods->inflict_ignite + mods->greater_inflict_ignite;
+	inflict_roll = rand() % 100;
+
+	if (ignite_chance >= 100)
+	{
+		ignite_chance = 100;
+	}
+
+	if (ignite_chance <= 0)
+	{
+		return;
+	}
+
+	if (inflict_roll < ignite_chance)
+	{
+		targ->poison_total_duration = level.time + 3.0f;
+		targ->next_poison_damage_instance = level.time + 1.0f;
+		targ->poison_damage = 15;
+		targ->poison_attacker = attacker;
+	}
+
+}
+
+void InflictShock(edict_t* targ, weapon_modifiers_t* mods, int inflict_chance)
+{
+	int shock_chance;
+	int inflict_roll;
+
+	shock_chance = inflict_chance;
+	shock_chance += mods->inflict_shock + mods->greater_inflict_shock;
+	inflict_roll = rand() % 100;
+
+	if (shock_chance >= 100)
+	{
+		shock_chance = 100;
+	}
+
+	if (shock_chance <= 0)
+	{
+		return;
+	}
+
+	if (inflict_roll < shock_chance)
+	{
+		targ->shock_total_duration = level.time + 7.0f;
+		targ->shock_power = 1.20f;
+	}
+}
+
 /*
 =================
 fire_explosive_blaster
@@ -1235,7 +1380,14 @@ void explosive_blaster_touch(edict_t* self, edict_t* other, cplane_t* plane, csu
 	if (other->takedamage)
 	{
 		T_Damage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, self->dmg, 1, DAMAGE_ENERGY, MOD_BLASTER);
-		InflictPoison(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_BLASTER], 0);
+		
+		if (other->classname && !strncmp(other->classname, "monster_", 8))
+		{
+			InflictPoison(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_BLASTER], 0);
+			InflictChill(other, &self->owner->client->pers.weapon_mods[WEAP_BLASTER], 0);
+			InflictIgnite(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_BLASTER], 100);
+			InflictShock(other, &self->owner->client->pers.weapon_mods[WEAP_BLASTER], 0);
+		}
 	}
 
 	T_RadiusDamage(self, self->owner, self->radius_dmg, other, self->dmg_radius, MOD_G_SPLASH);
@@ -1314,7 +1466,14 @@ void eye_of_winter_touch(edict_t* self, edict_t* other, cplane_t* plane, csurfac
 	if (other->takedamage)
 	{
 		T_Damage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, self->dmg, 0, DAMAGE_ENERGY, MOD_BLASTER);
-		InflictPoison(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER], 0);
+
+		if (other->classname && !strncmp(other->classname, "monster_", 8))
+		{
+			InflictPoison(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER], 0);
+			InflictChill(other, &self->owner->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER], 100);
+			InflictIgnite(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER], 0);
+			InflictShock(other, &self->owner->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER], 0);
+		}
 	}
 
 	gi.WriteByte(svc_temp_entity);
@@ -1418,7 +1577,14 @@ void ice_spear_touch(edict_t* self, edict_t* other, cplane_t* plane, csurface_t*
 	if (other->takedamage)
 	{
 		T_Damage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, self->dmg, 0, DAMAGE_ENERGY, MOD_BLASTER);
-		InflictPoison(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_MACHINEGUN], 0);
+		
+		if (other->classname && !strncmp(other->classname, "monster_", 8))
+		{
+			InflictPoison(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_MACHINEGUN], 0);
+			InflictChill(other, &self->owner->client->pers.weapon_mods[WEAP_MACHINEGUN], 100);
+			InflictIgnite(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_MACHINEGUN], 0);
+			InflictShock(other, &self->owner->client->pers.weapon_mods[WEAP_MACHINEGUN], 0);
+		}
 
 		if (self->count == 1)
 		{
@@ -1490,7 +1656,14 @@ void fire_scorching_ray(edict_t* self, vec3_t start, vec3_t dir, int damage)
 	if (tr.ent && tr.ent->takedamage)
 	{
 		T_Damage(tr.ent, self, self, dir, tr.endpos, tr.plane.normal, damage, 0, DAMAGE_ENERGY, MOD_BLASTER);
-		InflictPoison(tr.ent, self, &self->client->pers.weapon_mods[WEAP_RAILGUN], 0);
+
+		if (tr.ent->classname && !strncmp(tr.ent->classname, "monster_", 8))
+		{
+			InflictPoison(tr.ent, self, &self->client->pers.weapon_mods[WEAP_RAILGUN], 0);
+			InflictChill(tr.ent, &self->client->pers.weapon_mods[WEAP_RAILGUN], 0);
+			InflictIgnite(tr.ent, self, &self->client->pers.weapon_mods[WEAP_RAILGUN], 100);
+			InflictShock(tr.ent, &self->client->pers.weapon_mods[WEAP_RAILGUN], 0);
+		}
 	}
 
 	gi.WriteByte(svc_temp_entity);
@@ -1526,7 +1699,14 @@ void spark_touch(edict_t* self, edict_t* other, cplane_t* plane, csurface_t* sur
 	if (other->takedamage)
 	{
 		T_Damage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, self->dmg, 0, DAMAGE_ENERGY, MOD_BLASTER);
-		InflictPoison(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_BFG], 0);
+		
+		if (other->classname && !strncmp(other->classname, "monster_", 8))
+		{
+			InflictPoison(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_BFG], 0);
+			InflictChill(other, &self->owner->client->pers.weapon_mods[WEAP_BFG], 0);
+			InflictIgnite(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_BFG], 0);
+			InflictShock(other, &self->owner->client->pers.weapon_mods[WEAP_BFG], 100);
+		}
 
 		G_FreeEdict(self);
 		return;
@@ -1570,7 +1750,6 @@ void fire_spark(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed)
 {
 	edict_t* spark;
 	
-
 	VectorNormalize(dir);
 	spark = G_Spawn();
 	spark->svflags = SVF_DEADMONSTER;
@@ -1600,4 +1779,124 @@ void fire_spark(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed)
 	spark->classname = "spark";
 	gi.linkentity(spark);
 
+}
+
+void poison_concoction_think(edict_t* self)
+{
+	edict_t* ent = NULL;
+
+	if (level.time >= self->delay)
+	{
+		G_FreeEdict(self);
+		return;
+	}
+
+	while ((ent = findradius(ent, self->s.origin, 100)) != NULL)
+	{
+		if (ent == self)
+			continue;
+
+		if (ent == self->owner)
+			continue;
+
+		if (!ent->takedamage)
+			continue;
+
+		if (!ent->classname)
+			continue;
+
+		if (strncmp(ent->classname, "monster_", 8) != 0)
+			continue;
+
+		InflictPoison(ent, self->owner, &self->owner->client->pers.weapon_mods[WEAP_GRENADES], 100);
+	}
+
+	gi.WriteByte(svc_temp_entity);
+	gi.WriteByte(TE_ROCKET_EXPLOSION);
+	gi.WritePosition(self->s.origin);
+	gi.multicast(self->s.origin, MULTICAST_PVS);
+
+	self->nextthink = level.time + 0.25f;
+
+}
+
+void poison_concoction_touch(edict_t* ent, edict_t* other, cplane_t* plane, csurface_t* surf)
+{
+	edict_t* targ = NULL;
+
+	if (other == ent->owner)
+		return;
+
+	if (surf && (surf->flags & SURF_SKY))
+	{
+		G_FreeEdict(ent);
+		return;
+	}
+
+	T_RadiusDamage(ent, ent->owner, ent->dmg, NULL, ent->dmg_radius, MOD_EXPLOSIVE);
+
+	while ((targ = findradius(targ, ent->s.origin, ent->dmg_radius)) != NULL)
+	{
+		if (ent == targ)
+			continue;
+
+		if (ent == targ->owner)
+			continue;
+
+		if (!ent->takedamage)
+			continue;
+
+		if (!ent->classname)
+			continue;
+
+		if (strncmp(ent->classname, "monster_", 8) != 0)
+			continue;
+
+		InflictChill(other, &ent->client->pers.weapon_mods[WEAP_GRENADES], 0);
+		InflictIgnite(other, ent->owner, &ent->owner->client->pers.weapon_mods[WEAP_GRENADES], 0);
+		InflictShock(other, &ent->owner->client->pers.weapon_mods[WEAP_GRENADES], 100);
+	}
+
+	ent->movetype = MOVETYPE_NONE;
+	VectorClear(ent->velocity);
+	VectorClear(ent->avelocity);
+	ent->solid = SOLID_NOT;
+	ent->delay = level.time + 4.0f;
+	ent->think = poison_concoction_think;
+	ent->nextthink = level.time + 0.1f;
+
+	gi.linkentity(ent);
+}
+
+void fire_poison_concoction(edict_t* self, vec3_t start, vec3_t aimdir, int damage, int speed, float timer, float damage_radius)
+{
+	edict_t* grenade;
+	vec3_t	dir;
+	vec3_t	forward, right, up;
+
+	vectoangles(aimdir, dir);
+	AngleVectors(dir, forward, right, up);
+
+	grenade = G_Spawn();
+	VectorCopy(start, grenade->s.origin);
+	VectorScale(aimdir, speed, grenade->velocity);
+	VectorMA(grenade->velocity, 200 + crandom() * 10.0, up, grenade->velocity);
+	VectorMA(grenade->velocity, crandom() * 10.0, right, grenade->velocity);
+	//VectorMA(grenade->velocity, 400, forward, grenade->velocity);
+	VectorSet(grenade->avelocity, 300, 300, 300);
+	grenade->movetype = MOVETYPE_BOUNCE;
+	grenade->clipmask = MASK_SHOT;
+	grenade->solid = SOLID_BBOX;
+	grenade->s.effects |= EF_GRENADE;
+	VectorClear(grenade->mins);
+	VectorClear(grenade->maxs);
+	grenade->s.modelindex = gi.modelindex("models/objects/grenade/tris.md2");
+	grenade->owner = self;
+	grenade->touch = poison_concoction_touch;
+	grenade->dmg = damage;
+	grenade->dmg_radius = damage_radius;
+	grenade->think = G_FreeEdict;
+	grenade->classname = "grenade";
+
+	gi.linkentity(grenade);
 }

@@ -131,6 +131,14 @@ typedef struct
 	int increased_attack_frame;
 	int	inflict_poison;
 	int	greater_inflict_poison;
+	int	inflict_chill;
+	int	greater_inflict_chill;
+	int	inflict_ignite;
+	int	greater_inflict_ignite;
+	int	inflict_shock;
+	int	greater_inflict_shock;
+	int inflict_sunder;
+	int greater_inflict_sunder;
 
 	weapon_rarity_tier_t rarity;
 	int rolled_modifiers[4];
@@ -154,6 +162,14 @@ typedef enum
 	MODIFIER_INCREASED_ATTACK_FRAME,
 	MODIFIER_INFLICT_POISON,
 	MODIFIER_GREATER_INFLICT_POISON,
+	MODIFIER_INFLICT_CHILL,
+	MODIFIER_GREATER_INFLICT_CHILL,
+	MODIFIER_INFLICT_IGNITE,
+	MODIFIER_GREATER_INFLICT_IGNITE,
+	MODIFIER_INFLICT_SHOCK,
+	MODIFIER_GREATER_INFLICT_SHOCK,
+	MODIFIER_INFLICT_SUNDER,
+	MODIFIER_GREATER_INFLICT_SUNDER,
 	MODIFIER_COUNT
 } weapon_modifiers_type_t;
 
@@ -790,9 +806,14 @@ void fire_eye_of_winter (edict_t* self, vec3_t start, vec3_t dir, int damage, in
 void fire_ice_spear(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed);
 void fire_scorching_ray(edict_t* self, vec3_t start, vec3_t dir, int damage);
 void fire_spark(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed);
+void fire_poison_concoction(edict_t* self, vec3_t start, vec3_t aimdir, int damage, int speed, float timer, float damage_radius);
+
 
 // Added for ailments
 void InflictPoison(edict_t* targ, edict_t* attacker, weapon_modifiers_t* mods, int inflict_chance);
+void InflictChill(edict_t* targ, weapon_modifiers_t* mods, int inflict_chance);
+void InflictIgnite(edict_t* targ, edict_t* attacker, weapon_modifiers_t* mods, int inflict_chance);
+void InflictShock(edict_t* targ, weapon_modifiers_t* mods, int inflict_chance);
 
 // Added for weapon mods
 void ClearWeaponModifiers(weapon_modifiers_t* mods);
@@ -1199,4 +1220,15 @@ struct edict_s
 	float		poison_total_duration;
 	float		next_poison_damage_instance;
 	int			poison_damage;
+
+	float		chill_total_duration;
+	float		chill_slow_power;
+
+	edict_t*	ignite_attacker;
+	float		ignite_total_duration;
+	float		next_ignite_damage_instance;
+	int			ignite_damage;
+
+	float		shock_total_duration;
+	float		shock_power;
 };

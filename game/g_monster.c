@@ -363,6 +363,11 @@ void M_MoveFrame (edict_t *self)
 	mmove_t	*move;
 	int		index;
 
+	// Added for my mod
+	// Chill ailment
+
+	float	move_distance;
+
 	move = self->monsterinfo.currentmove;
 	self->nextthink = level.time + FRAMETIME;
 
@@ -407,7 +412,18 @@ void M_MoveFrame (edict_t *self)
 	index = self->s.frame - move->firstframe;
 	if (move->frame[index].aifunc)
 		if (!(self->monsterinfo.aiflags & AI_HOLD_FRAME))
-			move->frame[index].aifunc (self, move->frame[index].dist * self->monsterinfo.scale);
+		{
+			//Added for my mod
+			//Chill ailment
+			move_distance = move->frame[index].dist * self->monsterinfo.scale;
+
+			if (self->chill_total_duration > level.time)
+			{
+				move_distance *= self->chill_slow_power;
+			}
+
+			move->frame[index].aifunc(self, move_distance);
+		}
 		else
 			move->frame[index].aifunc (self, 0);
 
@@ -441,6 +457,17 @@ void monster_think (edict_t *self)
 
 	}
 
+	//Ignite damage
+	if (self->ignite_total_duration > level.time && level.time >= self->next_ignite_damage_instance)
+	{
+		if (self->ignite_attacker && self->ignite_attacker->inuse)
+		{
+			T_Damage(self, self, self->ignite_attacker, vec3_origin, self->s.origin, vec3_origin, self->ignite_damage, 0, DAMAGE_NO_KNOCKBACK, NULL);
+		}
+
+		self->next_ignite_damage_instance = level.time + 1.0f;
+
+	}
 }
 
 

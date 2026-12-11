@@ -434,7 +434,7 @@ void DropRandomizedWeaponFromMonster(edict_t* monster)
 	gitem_t* weapon;
 	int weapon_roll;
 
-	weapon_roll = rand() % 5;
+	weapon_roll = rand() % 6;
 
 	switch (weapon_roll)
 	{
@@ -452,6 +452,9 @@ void DropRandomizedWeaponFromMonster(edict_t* monster)
 		break;
 	case 4:
 		weapon = FindItem("railgun");
+		break;
+	case 5:
+		weapon = FindItem("grenades");
 		break;
 	/*
 	case 5:
@@ -662,12 +665,24 @@ void weapon_grenade_fire (edict_t *ent, qboolean held)
 	vec3_t	offset;
 	vec3_t	forward, right;
 	vec3_t	start;
-	int		damage = 125;
+	int		damage = 50;
 	float	timer;
 	int		speed;
 	float	radius;
 
-	radius = damage+40;
+	int projectiles;
+	int additional_projectiles;
+	int greater_additional_projectiles;
+
+	int modified_projectile_speed;
+	int greater_modified_projectile_speed;
+	int modified_speed;
+
+	vec3_t projectile_angles;
+	vec3_t projectile_dir;
+	float spread;
+
+	radius = damage+120;
 	if (is_quad)
 		damage *= 4;
 
@@ -676,8 +691,83 @@ void weapon_grenade_fire (edict_t *ent, qboolean held)
 	P_ProjectSource (ent->client, ent->s.origin, offset, forward, right, start);
 
 	timer = ent->client->grenade_time - level.time;
-	speed = GRENADE_MINSPEED + (GRENADE_TIMER - timer) * ((GRENADE_MAXSPEED - GRENADE_MINSPEED) / GRENADE_TIMER);
-	fire_grenade2 (ent, start, forward, damage, speed, timer, radius, held);
+
+	additional_projectiles = ent->client->pers.weapon_mods[WEAP_GRENADES].additional_projectiles;
+	greater_additional_projectiles = ent->client->pers.weapon_mods[WEAP_GRENADES].greater_additional_projectiles;
+	modified_projectile_speed = ent->client->pers.weapon_mods[WEAP_GRENADES].modified_projectile_speed;
+	greater_modified_projectile_speed = ent->client->pers.weapon_mods[WEAP_GRENADES].greater_modified_projectile_speed;
+
+	if (additional_projectiles > 0 && greater_additional_projectiles > 0)
+	{
+		projectiles = 5;
+	}
+	else
+	{
+		projectiles = 1 + additional_projectiles + greater_additional_projectiles;
+	}
+
+	spread = 10.0f;
+	speed = 600;
+	modified_speed = modified_projectile_speed + greater_modified_projectile_speed;
+	speed += modified_speed;
+
+	if (speed < 100)
+	{
+		speed = 100;
+	}
+
+	damage = ApplyWeaponModifiers(damage, &ent->client->pers.weapon_mods[WEAP_GRENADES]);
+
+	fire_poison_concoction(ent, start, forward, damage, speed, 2.5, radius);
+
+	if (projectiles == 2)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_poison_concoction(ent, start, projectile_dir, damage, speed, 2.5, radius);
+	}
+	else if (projectiles == 3)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_poison_concoction(ent, start, projectile_dir, damage, speed, 2.5, radius);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_poison_concoction(ent, start, projectile_dir, damage, speed, 2.5, radius);
+	}
+	else if (projectiles == 5)
+	{
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread * 2;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_poison_concoction(ent, start, projectile_dir, damage, speed, 2.5, radius);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] -= spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_poison_concoction(ent, start, projectile_dir, damage, speed, 2.5, radius);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_poison_concoction(ent, start, projectile_dir, damage, speed, 2.5, radius);
+
+		VectorCopy(ent->client->v_angle, projectile_angles);
+		projectile_angles[YAW] += spread * 2;
+		AngleVectors(projectile_angles, projectile_dir, NULL, NULL);
+
+		fire_poison_concoction(ent, start, projectile_dir, damage, speed, 2.5, radius);
+	}
 
 	if (! ( (int)dmflags->value & DF_INFINITE_AMMO ) )
 		ent->client->pers.inventory[ent->client->ammo_index]--;
@@ -797,6 +887,11 @@ void Weapon_Grenade (edict_t *ent)
 		{
 			ent->client->weapon_sound = 0;
 			weapon_grenade_fire (ent, false);
+
+			if (ent->client->pers.weapon_mods[WEAP_GRENADES].increased_attack_frame > 0)
+			{
+				weapon_grenade_fire(ent, false);
+			}
 		}
 
 		if ((ent->client->ps.gunframe == 15) && (level.time < ent->client->grenade_time))
@@ -840,44 +935,6 @@ void weapon_grenadelauncher_fire (edict_t *ent)
 
 	VectorScale (forward, -2, ent->client->kick_origin);
 	ent->client->kick_angles[0] = -1;
-
-	/*
-	projectile = rand() % 3;
-	speed = level.time + 100;
-		
-	if (projectile == 0) 
-	{
-		fire_rocket(ent, start, forward, damage, 800 / (20 * random()), radius, 120);
-
-		start[0] += right[0] * 10;
-		start[1] += right[1] * 10;
-		start[2] += right[2] * 10;
-		fire_rocket(ent, start, forward, damage, 800 / (20 * random()), radius, 120);
-
-		start[0] -= right[0] * 20;
-		start[1] -= right[1] * 20;
-		start[2] -= right[2] * 20;
-		fire_rocket(ent, start, forward, damage, 800 / (20 * random()), radius, 120);
-	}
-	else if (projectile == 1) 
-	{
-		fire_explosive_blaster(ent, start, forward, damage, speed + 50, 100, false);
-
-		start[0] += right[0] * 10;
-		start[1] += right[1] * 10;
-		start[2] += right[2] * 10;
-		fire_explosive_blaster(ent, start, forward, damage, speed + 50, 100, false);
-
-		start[0] -= right[0] * 20;
-		start[1] -= right[1] * 20;
-		start[2] -= right[2] * 20;
-		fire_explosive_blaster(ent, start, forward, damage, speed + 50, 100, false);
-
-	}
-
-	*/
-
-	fire_grenade(ent, start, forward, damage, 600, 2.5, radius);
 
 	gi.WriteByte (svc_muzzleflash);
 	gi.WriteShort (ent-g_edicts);

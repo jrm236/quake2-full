@@ -447,6 +447,12 @@ void T_Damage (edict_t *targ, edict_t *inflictor, edict_t *attacker, vec3_t dir,
 		}
 	}
 
+	//Added for my mod
+	if (targ->shock_total_duration > level.time)
+	{
+		damage *= targ->shock_power;
+	}
+
 	take = damage;
 	save = 0;
 
