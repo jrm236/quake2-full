@@ -173,6 +173,26 @@ typedef enum
 	MODIFIER_COUNT
 } weapon_modifiers_type_t;
 
+// Added for damage types
+
+typedef struct
+{
+	float physical_damage;
+	float fire_damage;
+	float cold_damage;
+	float lightning_damage;
+	float chaos_damage;
+} damage_total_t;
+
+typedef enum
+{
+	DAMAGE_TYPE_PHYSICAL,
+	DAMAGE_TYPE_FIRE,
+	DAMAGE_TYPE_COLD,
+	DAMAGE_TYPE_LIGHTNING,
+	DAMAGE_TYPE_CHAOS
+} damage_types_t;
+
 //deadflag
 #define DEAD_NO					0
 #define DEAD_DYING				1
@@ -801,23 +821,27 @@ void fire_rail (edict_t *self, vec3_t start, vec3_t aimdir, int damage, int kick
 void fire_bfg (edict_t *self, vec3_t start, vec3_t dir, int damage, int speed, float damage_radius);
 
 // Added for custom weapons
-void fire_explosive_blaster (edict_t* self, vec3_t start, vec3_t aimdir, int damage, int speed, int effect, qboolean hyper);
-void fire_eye_of_winter (edict_t* self, vec3_t start, vec3_t dir, int damage, int speed);
-void fire_ice_spear(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed);
-void fire_scorching_ray(edict_t* self, vec3_t start, vec3_t dir, int damage);
-void fire_spark(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed);
-void fire_poison_concoction(edict_t* self, vec3_t start, vec3_t aimdir, int damage, int speed, float timer, float damage_radius);
-
+void fire_explosive_blaster (edict_t* self, vec3_t start, vec3_t aimdir, damage_total_t damage, int speed, int effect, qboolean hyper);
+void fire_eye_of_winter (edict_t* self, vec3_t start, vec3_t dir, damage_total_t damage, int speed);
+void fire_eye_of_winter_shard(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed, int effect, qboolean hyper);
+void fire_ice_spear(edict_t* self, vec3_t start, vec3_t dir, damage_total_t damage, int speed);
+void fire_scorching_ray(edict_t* self, vec3_t start, vec3_t dir, damage_total_t damage);
+void fire_spark(edict_t* self, vec3_t start, vec3_t dir, damage_total_t damage, int speed);
+void fire_poison_concoction(edict_t* self, vec3_t start, vec3_t aimdir, damage_total_t damage, int speed, float timer, float damage_radius);
+void fire_explosive_trap(edict_t* self, vec3_t start, vec3_t aimdir, damage_total_t damage, int speed);
+void fire_ethereal_knives(edict_t* self, vec3_t start, vec3_t dir, damage_total_t damage, int speed);
+void fire_arrow_rain(edict_t* self, vec3_t start, damage_total_t damage, int speed);
+void fire_forbidden_rite(edict_t* self, vec3_t start, vec3_t aimdir, damage_total_t damage, int speed, float damage_radius);
 
 // Added for ailments
 void InflictPoison(edict_t* targ, edict_t* attacker, weapon_modifiers_t* mods, int inflict_chance);
 void InflictChill(edict_t* targ, weapon_modifiers_t* mods, int inflict_chance);
 void InflictIgnite(edict_t* targ, edict_t* attacker, weapon_modifiers_t* mods, int inflict_chance);
 void InflictShock(edict_t* targ, weapon_modifiers_t* mods, int inflict_chance);
+void InflictSunder(edict_t* targ, weapon_modifiers_t* mods, int inflict_chance);
 
 // Added for weapon mods
 void ClearWeaponModifiers(weapon_modifiers_t* mods);
-int  ApplyWeaponModifiers(int base_damage, weapon_modifiers_t* mods);
 void SetRandomRolledWeaponModifier(weapon_modifiers_t* mods, int modifier);
 qboolean HasWeaponModifier(weapon_modifiers_t* mods, int modifier);
 void RollWeaponModifiers(weapon_modifiers_t* mods, weapon_rarity_tier_t rarity);
@@ -825,6 +849,17 @@ char* GetModifierName(int modifier);
 edict_t* DropRandomizedWeapon(edict_t* ent, gitem_t* item);
 void DropRandomizedWeaponFromMonster(edict_t* monster);
 weapon_rarity_tier_t RollWeaponRarity(void);
+
+// Added for weapon UI
+char* GetWeaponBaseName(int weapon);
+char* GetModifierPrefixandSuffix(int modifier, qboolean suffix);
+void GetRandomizedWeaponName(gitem_t* item, weapon_modifiers_t* mods, char* output, int output_size);
+
+// Added for elemental damage / resistances
+void ClearDamageTotal(damage_total_t* damage);
+damage_total_t SumDamageTotal(int base_damage, damage_types_t base_type, weapon_modifiers_t* mods);
+int	ApplyDamageResistance(edict_t* targ, damage_total_t damage);
+void T_TypeDamage(edict_t* targ, edict_t* inflictor, edict_t* attacker, vec3_t dir, vec3_t point, vec3_t normal, damage_total_t* damage, int knockback, int dflags, int mod);
 
 //
 // g_ptrail.c
@@ -1060,6 +1095,7 @@ struct gclient_s
 	float		last_damaged_enemy_time;
 	int			last_enemy_health;
 	int			last_enemy_max_health;
+	edict_t*	last_damaged_enemy;
 };
 
 
@@ -1231,4 +1267,20 @@ struct edict_s
 
 	float		shock_total_duration;
 	float		shock_power;
+
+	float		sunder_total_duration;
+
+	// Misc Weapons
+	float trap_arming_time;
+	float trap_expire_time;
+
+	// Elemental Damage
+	damage_total_t damage_total;
+
+	// Enemy Resistances
+	float physical_resistance;
+	float fire_resistance;
+	float cold_resistance;
+	float lightning_resistance;
+	float chaos_resistance;
 };

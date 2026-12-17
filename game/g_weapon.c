@@ -1079,6 +1079,115 @@ void SetRandomRolledWeaponModifier(weapon_modifiers_t* mods, int modifier)
 	}
 }
 
+char* GetWeaponBaseName(int weapmodel)
+{
+	switch (weapmodel)
+	{
+	case WEAP_BLASTER:
+		return "Fireball";
+	case WEAP_MACHINEGUN:
+		return "Ice Spear";
+	case WEAP_ROCKETLAUNCHER:
+		return "Eye of Winter";
+	case WEAP_RAILGUN:
+		return "Scorching Ray";
+	case WEAP_BFG:
+		return "Spark";
+	case WEAP_GRENADES:
+		return "Poison Concoction";
+	case WEAP_GRENADELAUNCHER:
+		return "Explosive Trap";
+	case WEAP_SHOTGUN:
+		return "Ethereal Knives";
+	case WEAP_SUPERSHOTGUN:
+		return "Rain of Arrows";
+	case WEAP_CHAINGUN:
+		return "Forbidden Rite";
+	}
+}
+
+char* GetModifierPrefixandSuffix(int modifier, qboolean suffix)
+{
+	switch (modifier)
+	{
+	case MODIFIER_ADDED_FIRE_DAMAGE:
+		return suffix ? " of Embers" : "Kindling";
+	case MODIFIER_ADDED_COLD_DAMAGE:
+		return suffix ? " of Snowing" : "Shivering";
+	case MODIFIER_ADDED_LIGHTNING_DAMAGE:
+		return suffix ? " of Crackling" : "Sparking";
+	case MODIFIER_INCREASED_DAMAGE:
+		return suffix ? " of Serration" : "Deadly";
+	case MODIFIER_GREATER_ADDED_FIRE_DAMAGE:
+		return suffix ? " of Scorching" : "Volcanic";
+	case MODIFIER_GREATER_ADDED_COLD_DAMAGE:
+		return suffix ? " of Winter" : "Boreal";
+	case MODIFIER_GREATER_ADDED_LIGHTNING_DAMAGE:
+		return suffix ? " of Storms" : "Shocking";
+	case MODIFIER_GREATER_INCREASED_DAMAGE:
+		return suffix ? " of Cruelty" : "Merciless";
+	case MODIFIER_ADDITIONAL_PROJECTILES:
+		return suffix ? " of Surplus" : "Splitting";
+	case MODIFIER_GREATER_ADDITIONAL_PROJECTILES:
+		return suffix ? " of Many" : "Shotgunning";
+	case MODIFIER_MODIFIED_PROJECTILE_SPEED:
+		return suffix ? " of Modification" : "Modified";
+	case MODIFIER_GREATER_MODIFIED_PROJECTILE_SPEED:
+		return suffix ? " of Chaotic Modification" : "Chaotic";
+	case MODIFIER_INCREASED_ATTACK_FRAME:
+		return suffix ? " of Mastery" : "Hasted";
+	case MODIFIER_INFLICT_POISON:
+		return suffix ? " of Venom" : "Venomous";
+	case MODIFIER_GREATER_INFLICT_POISON:
+		return suffix ? " of Toxins" : "Toxic";
+	case MODIFIER_INFLICT_CHILL:
+		return suffix ? " of Chilling" : "Chilling";
+	case MODIFIER_GREATER_INFLICT_CHILL:
+		return suffix ? " of Freezing" : "Freezing";
+	case MODIFIER_INFLICT_IGNITE:
+		return suffix ? " of Igniting" : "Igniting";
+	case MODIFIER_GREATER_INFLICT_IGNITE:
+		return suffix ? " of Flaming" : "Flaming";
+	case MODIFIER_INFLICT_SHOCK:
+		return suffix ? " of Shocking" : "Shocking";
+	case MODIFIER_GREATER_INFLICT_SHOCK:
+		return suffix ? " of Thundering" : "Thundering";
+	case MODIFIER_INFLICT_SUNDER:
+		return suffix ? " of Weakening" : "Weakening";
+	case MODIFIER_GREATER_INFLICT_SUNDER:
+		return suffix ? " of Rending" : "Rending";
+	}
+
+	return "";
+}
+
+void GetRandomizedWeaponName(gitem_t* item, weapon_modifiers_t* mods, char* output, int output_size)
+{
+	char* base_name;
+	char* prefix;
+	char* suffix;
+
+	prefix = "";
+	suffix = "";
+
+	base_name = GetWeaponBaseName(item->weapmodel);
+
+	if (mods->rarity == WEAPON_RARITY_NORMAL)
+	{
+		Com_sprintf(output, output_size, "%s", base_name);
+		return;
+	}
+
+	prefix = GetModifierPrefixandSuffix(mods->rolled_modifiers[0], false);
+
+	if (mods->rarity == WEAPON_RARITY_MAGIC || mods->rarity == WEAPON_RARITY_RARE)
+	{
+		suffix = GetModifierPrefixandSuffix(mods->rolled_modifiers[1], true);
+	}
+
+	Com_sprintf(output, output_size, "%s %s%s", prefix, base_name, suffix);
+}
+
 char* GetModifierName(int modifier)
 {
 	switch (modifier)
@@ -1204,21 +1313,6 @@ qboolean HasWeaponModifier(weapon_modifiers_t* mods, int modifier)
 	return false;
 }
 
-int ApplyWeaponModifiers(int base_damage, weapon_modifiers_t* mods)
-{
-	float damage;
-	damage = base_damage;
-	damage += mods->added_fire_damage;
-	damage += mods->added_cold_damage;
-	damage += mods->added_lightning_damage;
-	damage += mods->greater_added_fire_damage;
-	damage += mods->greater_added_cold_damage;
-	damage += mods->greater_added_lightning_damage;
-	damage *= 1.0f + ((mods->increased_damage + mods->greater_increased_damage) / 100.0f);
-
-	return (int)ceil(damage);
-}
-
 weapon_rarity_tier_t RollWeaponRarity(void)
 {
 	int roll;
@@ -1237,6 +1331,63 @@ weapon_rarity_tier_t RollWeaponRarity(void)
 	{
 		return WEAPON_RARITY_RARE;
 	}
+}
+/*
+=================
+Elemental Damage
+=================
+*/
+void ClearDamageTotal(damage_total_t* damage)
+{
+	damage->physical_damage = 0;
+	damage->fire_damage = 0;
+	damage->cold_damage = 0;
+	damage->lightning_damage = 0;
+	damage->chaos_damage = 0;
+}
+
+damage_total_t SumDamageTotal(int base_damage, damage_types_t base_type, weapon_modifiers_t* mods)
+{
+	damage_total_t damage;
+	float damage_multiplier;
+	float total_damage;
+	
+	ClearDamageTotal(&damage);
+
+	switch (base_type)
+	{
+	case DAMAGE_TYPE_PHYSICAL:
+		damage.physical_damage = base_damage;
+		break;
+	case DAMAGE_TYPE_FIRE:
+		damage.fire_damage = base_damage;
+		break;
+	case DAMAGE_TYPE_COLD:
+		damage.cold_damage = base_damage;
+		break;
+	case DAMAGE_TYPE_LIGHTNING:
+		damage.lightning_damage = base_damage;
+		break;
+	case DAMAGE_TYPE_CHAOS:
+		damage.chaos_damage = base_damage;
+		break;
+	}
+
+	damage.fire_damage += mods->added_fire_damage;
+	damage.fire_damage += mods->greater_added_fire_damage;
+	damage.cold_damage += mods->added_cold_damage;
+	damage.cold_damage += mods->greater_added_cold_damage;
+	damage.lightning_damage += mods->added_lightning_damage;
+	damage.lightning_damage += mods->greater_added_lightning_damage;
+	damage_multiplier = 1.0f + ((mods->increased_damage + mods->greater_increased_damage) / 100.0f);
+
+	damage.physical_damage *= damage_multiplier;
+	damage.fire_damage *= damage_multiplier;
+	damage.cold_damage *= damage_multiplier;
+	damage.lightning_damage *= damage_multiplier;
+	damage.chaos_damage *= damage_multiplier;
+
+	return damage;
 }
 /*
 =================
@@ -1326,10 +1477,10 @@ void InflictIgnite(edict_t* targ, edict_t* attacker, weapon_modifiers_t* mods, i
 
 	if (inflict_roll < ignite_chance)
 	{
-		targ->poison_total_duration = level.time + 3.0f;
-		targ->next_poison_damage_instance = level.time + 1.0f;
-		targ->poison_damage = 15;
-		targ->poison_attacker = attacker;
+		targ->ignite_total_duration = level.time + 3.0f;
+		targ->next_ignite_damage_instance = level.time + 1.0f;
+		targ->ignite_damage = 15;
+		targ->ignite_attacker = attacker;
 	}
 
 }
@@ -1360,6 +1511,30 @@ void InflictShock(edict_t* targ, weapon_modifiers_t* mods, int inflict_chance)
 	}
 }
 
+void InflictSunder(edict_t* targ, weapon_modifiers_t* mods, int inflict_chance)
+{
+	int sunder_chance;
+	int inflict_roll;
+
+	sunder_chance = inflict_chance;
+	sunder_chance += mods->inflict_sunder + mods->greater_inflict_sunder;
+	inflict_roll = rand() % 100;
+
+	if (sunder_chance >= 100)
+	{
+		sunder_chance = 100;
+	}
+
+	if (sunder_chance <= 0)
+	{
+		return;
+	}
+
+	if (inflict_roll < sunder_chance)
+	{
+		targ->sunder_total_duration = level.time + 7.0f;
+	}
+}
 /*
 =================
 fire_explosive_blaster
@@ -1379,7 +1554,7 @@ void explosive_blaster_touch(edict_t* self, edict_t* other, cplane_t* plane, csu
 
 	if (other->takedamage)
 	{
-		T_Damage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, self->dmg, 1, DAMAGE_ENERGY, MOD_BLASTER);
+		T_TypeDamage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, &self->damage_total, 1, DAMAGE_ENERGY, MOD_BLASTER);
 		
 		if (other->classname && !strncmp(other->classname, "monster_", 8))
 		{
@@ -1387,6 +1562,7 @@ void explosive_blaster_touch(edict_t* self, edict_t* other, cplane_t* plane, csu
 			InflictChill(other, &self->owner->client->pers.weapon_mods[WEAP_BLASTER], 0);
 			InflictIgnite(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_BLASTER], 100);
 			InflictShock(other, &self->owner->client->pers.weapon_mods[WEAP_BLASTER], 0);
+			InflictSunder(other, &self->owner->client->pers.weapon_mods[WEAP_BLASTER], 0);
 		}
 	}
 
@@ -1400,7 +1576,7 @@ void explosive_blaster_touch(edict_t* self, edict_t* other, cplane_t* plane, csu
 	G_FreeEdict(self);
 }
 
-void fire_explosive_blaster(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed, int effect, qboolean hyper)
+void fire_explosive_blaster(edict_t* self, vec3_t start, vec3_t dir, damage_total_t damage, int speed, int effect, qboolean hyper)
 {
 	edict_t* bolt;
 	trace_t	tr;
@@ -1425,7 +1601,7 @@ void fire_explosive_blaster(edict_t* self, vec3_t start, vec3_t dir, int damage,
 	bolt->touch = explosive_blaster_touch;
 	bolt->nextthink = level.time + 2;
 	bolt->think = G_FreeEdict;
-	bolt->dmg = damage;
+	bolt->damage_total = damage;
 	bolt->radius_dmg = 50;
 	bolt->dmg_radius = 120;
 	bolt->classname = "bolt";
@@ -1450,6 +1626,93 @@ fire_eye_of_winter
 =================
 */
 
+// Copied straight from the original blaster code
+void eye_of_winter_shard_touch(edict_t* self, edict_t* other, cplane_t* plane, csurface_t* surf)
+{
+	int		mod;
+
+	if (other == self->owner)
+		return;
+
+	if (surf && (surf->flags & SURF_SKY))
+	{
+		G_FreeEdict(self);
+		return;
+	}
+
+	if (self->owner->client)
+		PlayerNoise(self->owner, self->s.origin, PNOISE_IMPACT);
+
+	if (other->takedamage)
+	{
+		if (self->spawnflags & 1)
+			mod = MOD_HYPERBLASTER;
+		else
+			mod = MOD_BLASTER;
+		T_Damage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, self->dmg, 1, DAMAGE_ENERGY, mod);
+	}
+	else
+	{
+		gi.WriteByte(svc_temp_entity);
+		gi.WriteByte(TE_BLASTER);
+		gi.WritePosition(self->s.origin);
+		if (!plane)
+			gi.WriteDir(vec3_origin);
+		else
+			gi.WriteDir(plane->normal);
+		gi.multicast(self->s.origin, MULTICAST_PVS);
+	}
+
+	G_FreeEdict(self);
+}
+
+void fire_eye_of_winter_shard(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed, int effect, qboolean hyper)
+{
+	edict_t* bolt;
+	trace_t	tr;
+
+	VectorNormalize(dir);
+
+	bolt = G_Spawn();
+	bolt->svflags = SVF_DEADMONSTER;
+	// yes, I know it looks weird that projectiles are deadmonsters
+	// what this means is that when prediction is used against the object
+	// (blaster/hyperblaster shots), the player won't be solid clipped against
+	// the object.  Right now trying to run into a firing hyperblaster
+	// is very jerky since you are predicted 'against' the shots.
+	VectorCopy(start, bolt->s.origin);
+	VectorCopy(start, bolt->s.old_origin);
+	vectoangles(dir, bolt->s.angles);
+	VectorScale(dir, speed, bolt->velocity);
+	bolt->movetype = MOVETYPE_FLYMISSILE;
+	bolt->clipmask = MASK_SHOT;
+	bolt->solid = SOLID_BBOX;
+	bolt->s.effects |= effect;
+	VectorClear(bolt->mins);
+	VectorClear(bolt->maxs);
+	bolt->s.modelindex = gi.modelindex("models/objects/laser/tris.md2");
+	bolt->s.sound = gi.soundindex("misc/lasfly.wav");
+	bolt->owner = self;
+	bolt->touch = eye_of_winter_shard_touch;
+	bolt->nextthink = level.time + 2;
+	bolt->think = G_FreeEdict;
+	bolt->dmg = damage;
+	bolt->classname = "shard";
+	if (hyper)
+		bolt->spawnflags = 1;
+	gi.linkentity(bolt);
+
+	if (self->client)
+		check_dodge(self, bolt->s.origin, dir, speed);
+
+	tr = gi.trace(self->s.origin, NULL, NULL, bolt->s.origin, bolt, MASK_SHOT);
+	if (tr.fraction < 1.0)
+	{
+		VectorMA(bolt->s.origin, -10, dir, bolt->s.origin);
+		bolt->touch(bolt, tr.ent, NULL, NULL);
+	}
+}
+
 void eye_of_winter_touch(edict_t* self, edict_t* other, cplane_t* plane, csurface_t* surf)
 {
 	if (other == self->owner)
@@ -1465,7 +1728,7 @@ void eye_of_winter_touch(edict_t* self, edict_t* other, cplane_t* plane, csurfac
 
 	if (other->takedamage)
 	{
-		T_Damage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, self->dmg, 0, DAMAGE_ENERGY, MOD_BLASTER);
+		T_TypeDamage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, &self->damage_total, 0, DAMAGE_ENERGY, MOD_BLASTER);
 
 		if (other->classname && !strncmp(other->classname, "monster_", 8))
 		{
@@ -1473,6 +1736,7 @@ void eye_of_winter_touch(edict_t* self, edict_t* other, cplane_t* plane, csurfac
 			InflictChill(other, &self->owner->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER], 100);
 			InflictIgnite(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER], 0);
 			InflictShock(other, &self->owner->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER], 0);
+			InflictSunder(other, &self->owner->client->pers.weapon_mods[WEAP_ROCKETLAUNCHER], 0);
 		}
 	}
 
@@ -1503,7 +1767,7 @@ void eye_of_winter_think(edict_t* self)
 	angles[YAW] = self->angle;
 	AngleVectors(angles, shard_direction, NULL, NULL);
 
-	fire_blaster(self->owner, self->s.origin, shard_direction, 10, 400, EF_BLASTER, false);
+	fire_eye_of_winter_shard(self->owner, self->s.origin, shard_direction, 10, 400, EF_BLASTER, false);
 
 	self->angle += 45;
 
@@ -1515,7 +1779,7 @@ void eye_of_winter_think(edict_t* self)
 	self->nextthink = level.time + 0.1f;
 }
 
-void fire_eye_of_winter(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed)
+void fire_eye_of_winter(edict_t* self, vec3_t start, vec3_t dir, damage_total_t damage, int speed)
 {
 	edict_t* projectile;
 	projectile = G_Spawn();
@@ -1537,7 +1801,7 @@ void fire_eye_of_winter(edict_t* self, vec3_t start, vec3_t dir, int damage, int
 	projectile->angle = 0;
 	projectile->nextthink = level.time + 0.1f;
 	projectile->think = eye_of_winter_think;
-	projectile->dmg = damage;
+	projectile->damage_total = damage;
 	projectile->classname = "eye of winter";
 
 	gi.linkentity(projectile);
@@ -1576,7 +1840,7 @@ void ice_spear_touch(edict_t* self, edict_t* other, cplane_t* plane, csurface_t*
 
 	if (other->takedamage)
 	{
-		T_Damage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, self->dmg, 0, DAMAGE_ENERGY, MOD_BLASTER);
+		T_TypeDamage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, &self->damage_total, 0, DAMAGE_ENERGY, MOD_BLASTER);
 		
 		if (other->classname && !strncmp(other->classname, "monster_", 8))
 		{
@@ -1584,6 +1848,7 @@ void ice_spear_touch(edict_t* self, edict_t* other, cplane_t* plane, csurface_t*
 			InflictChill(other, &self->owner->client->pers.weapon_mods[WEAP_MACHINEGUN], 100);
 			InflictIgnite(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_MACHINEGUN], 0);
 			InflictShock(other, &self->owner->client->pers.weapon_mods[WEAP_MACHINEGUN], 0);
+			InflictSunder(other, &self->owner->client->pers.weapon_mods[WEAP_MACHINEGUN], 0);
 		}
 
 		if (self->count == 1)
@@ -1609,7 +1874,7 @@ void ice_spear_boosted(edict_t* self)
 	self->nextthink = level.time + 4.0f;
 }
 
-void fire_ice_spear(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed)
+void fire_ice_spear(edict_t* self, vec3_t start, vec3_t dir, damage_total_t damage, int speed)
 {
 	edict_t* projectile;
 	VectorNormalize(dir);
@@ -1629,7 +1894,7 @@ void fire_ice_spear(edict_t* self, vec3_t start, vec3_t dir, int damage, int spe
 	projectile->s.effects |= EF_GRENADE;
 	projectile->owner = self;
 	projectile->touch = ice_spear_touch;
-	projectile->dmg = damage;
+	projectile->damage_total = damage;
 	projectile->speed = speed;
 	projectile->count = 0;
 	projectile->nextthink = level.time + 0.8f;
@@ -1645,7 +1910,7 @@ void fire_ice_spear(edict_t* self, vec3_t start, vec3_t dir, int damage, int spe
 fire_scorching_ray
 =================
 */
-void fire_scorching_ray(edict_t* self, vec3_t start, vec3_t dir, int damage)
+void fire_scorching_ray(edict_t* self, vec3_t start, vec3_t dir, damage_total_t damage)
 {
 	vec3_t	end;
 	trace_t	tr;
@@ -1655,7 +1920,7 @@ void fire_scorching_ray(edict_t* self, vec3_t start, vec3_t dir, int damage)
 
 	if (tr.ent && tr.ent->takedamage)
 	{
-		T_Damage(tr.ent, self, self, dir, tr.endpos, tr.plane.normal, damage, 0, DAMAGE_ENERGY, MOD_BLASTER);
+		T_TypeDamage(tr.ent, self, self, dir, tr.endpos, tr.plane.normal, &damage, 0, DAMAGE_ENERGY, MOD_BLASTER);
 
 		if (tr.ent->classname && !strncmp(tr.ent->classname, "monster_", 8))
 		{
@@ -1663,6 +1928,7 @@ void fire_scorching_ray(edict_t* self, vec3_t start, vec3_t dir, int damage)
 			InflictChill(tr.ent, &self->client->pers.weapon_mods[WEAP_RAILGUN], 0);
 			InflictIgnite(tr.ent, self, &self->client->pers.weapon_mods[WEAP_RAILGUN], 100);
 			InflictShock(tr.ent, &self->client->pers.weapon_mods[WEAP_RAILGUN], 0);
+			InflictSunder(tr.ent, &self->client->pers.weapon_mods[WEAP_RAILGUN], 0);
 		}
 	}
 
@@ -1698,7 +1964,7 @@ void spark_touch(edict_t* self, edict_t* other, cplane_t* plane, csurface_t* sur
 
 	if (other->takedamage)
 	{
-		T_Damage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, self->dmg, 0, DAMAGE_ENERGY, MOD_BLASTER);
+		T_TypeDamage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, &self->damage_total, 0, DAMAGE_ENERGY, MOD_BLASTER);
 		
 		if (other->classname && !strncmp(other->classname, "monster_", 8))
 		{
@@ -1706,6 +1972,7 @@ void spark_touch(edict_t* self, edict_t* other, cplane_t* plane, csurface_t* sur
 			InflictChill(other, &self->owner->client->pers.weapon_mods[WEAP_BFG], 0);
 			InflictIgnite(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_BFG], 0);
 			InflictShock(other, &self->owner->client->pers.weapon_mods[WEAP_BFG], 100);
+			InflictSunder(other, &self->owner->client->pers.weapon_mods[WEAP_BFG], 0);
 		}
 
 		G_FreeEdict(self);
@@ -1746,7 +2013,7 @@ void spark_think(edict_t* self)
 	self->nextthink = level.time + 0.1f;
 }
 
-void fire_spark(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed)
+void fire_spark(edict_t* self, vec3_t start, vec3_t dir, damage_total_t damage, int speed)
 {
 	edict_t* spark;
 	
@@ -1770,7 +2037,7 @@ void fire_spark(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed)
 	spark->s.effects |= EF_FLAG2;
 	spark->owner = self;
 	spark->touch = spark_touch;
-	spark->dmg = damage;
+	spark->damage_total = damage;
 	spark->speed = speed;
 	spark->timestamp = level.time + 0.3f;
 	spark->delay = level.time + 4.0f;
@@ -1780,6 +2047,12 @@ void fire_spark(edict_t* self, vec3_t start, vec3_t dir, int damage, int speed)
 	gi.linkentity(spark);
 
 }
+
+/*
+=================
+fire_poison_concoction
+=================
+*/
 
 void poison_concoction_think(edict_t* self)
 {
@@ -1833,28 +2106,28 @@ void poison_concoction_touch(edict_t* ent, edict_t* other, cplane_t* plane, csur
 		return;
 	}
 
-	T_RadiusDamage(ent, ent->owner, ent->dmg, NULL, ent->dmg_radius, MOD_EXPLOSIVE);
-
 	while ((targ = findradius(targ, ent->s.origin, ent->dmg_radius)) != NULL)
 	{
 		if (ent == targ)
 			continue;
 
-		if (ent == targ->owner)
+		if (targ == ent->owner)
 			continue;
 
-		if (!ent->takedamage)
+		if (!targ->takedamage)
 			continue;
 
-		if (!ent->classname)
+		if (!targ->classname)
 			continue;
 
-		if (strncmp(ent->classname, "monster_", 8) != 0)
+		if (strncmp(targ->classname, "monster_", 8) != 0)
 			continue;
 
-		InflictChill(other, &ent->client->pers.weapon_mods[WEAP_GRENADES], 0);
-		InflictIgnite(other, ent->owner, &ent->owner->client->pers.weapon_mods[WEAP_GRENADES], 0);
-		InflictShock(other, &ent->owner->client->pers.weapon_mods[WEAP_GRENADES], 100);
+		T_TypeDamage(targ, ent, ent->owner, vec3_origin, targ->s.origin, vec3_origin, &ent->damage_total, 0, DAMAGE_RADIUS, MOD_EXPLOSIVE);
+		InflictChill(targ, &ent->owner->client->pers.weapon_mods[WEAP_GRENADES], 0);
+		InflictIgnite(targ, ent->owner, &ent->owner->client->pers.weapon_mods[WEAP_GRENADES], 0);
+		InflictShock(targ, &ent->owner->client->pers.weapon_mods[WEAP_GRENADES], 0);
+		InflictSunder(targ, &ent->owner->client->pers.weapon_mods[WEAP_GRENADES], 0);
 	}
 
 	ent->movetype = MOVETYPE_NONE;
@@ -1868,7 +2141,7 @@ void poison_concoction_touch(edict_t* ent, edict_t* other, cplane_t* plane, csur
 	gi.linkentity(ent);
 }
 
-void fire_poison_concoction(edict_t* self, vec3_t start, vec3_t aimdir, int damage, int speed, float timer, float damage_radius)
+void fire_poison_concoction(edict_t* self, vec3_t start, vec3_t aimdir, damage_total_t damage, int speed, float timer, float damage_radius)
 {
 	edict_t* grenade;
 	vec3_t	dir;
@@ -1893,10 +2166,386 @@ void fire_poison_concoction(edict_t* self, vec3_t start, vec3_t aimdir, int dama
 	grenade->s.modelindex = gi.modelindex("models/objects/grenade/tris.md2");
 	grenade->owner = self;
 	grenade->touch = poison_concoction_touch;
-	grenade->dmg = damage;
+	grenade->damage_total = damage;
 	grenade->dmg_radius = damage_radius;
 	grenade->think = G_FreeEdict;
 	grenade->classname = "grenade";
 
 	gi.linkentity(grenade);
+}
+
+/*
+=================
+fire_explosive_trap
+=================
+*/
+
+void explosive_trap_explode(edict_t* trap)
+{
+	edict_t* enemy;
+
+	if (!trap->owner || !trap->owner->client)
+	{
+		G_FreeEdict(trap);
+		return;
+	}
+
+	enemy = NULL;
+
+	while ((enemy = findradius(enemy, trap->s.origin, 160.0f)) != NULL)
+	{
+		if (!enemy->classname)
+			continue;
+
+		if (!enemy->takedamage)
+			continue;
+
+		if (strncmp(enemy->classname, "monster_", 8) != 0)
+			continue;
+
+		if (enemy->health <= 0)
+			continue;
+
+		T_TypeDamage(enemy, trap, trap->owner, vec3_origin, enemy->s.origin, vec3_origin, &trap->damage_total, 0, DAMAGE_RADIUS, MOD_EXPLOSIVE);
+		InflictPoison(enemy, trap->owner, &trap->owner->client->pers.weapon_mods[WEAP_GRENADELAUNCHER], 0);
+		InflictChill(enemy, &trap->owner->client->pers.weapon_mods[WEAP_GRENADELAUNCHER], 0);
+		InflictIgnite(enemy, trap->owner, &trap->owner->client->pers.weapon_mods[WEAP_GRENADELAUNCHER], 100);
+		InflictShock(enemy, &trap->owner->client->pers.weapon_mods[WEAP_GRENADELAUNCHER], 0);
+		InflictSunder(enemy, &trap->owner->client->pers.weapon_mods[WEAP_GRENADELAUNCHER], 0);
+	}
+
+	gi.WriteByte(svc_temp_entity);
+	gi.WriteByte(TE_ROCKET_EXPLOSION);
+	gi.WritePosition(trap->s.origin);
+	gi.multicast(trap->s.origin, MULTICAST_PVS);
+
+	G_FreeEdict(trap);
+}
+
+void explosive_trap_think(edict_t* trap)
+{
+	edict_t* enemy;
+
+	if (level.time >= trap->trap_expire_time)
+	{
+		G_FreeEdict(trap);
+		return;
+	}
+
+	if (level.time < trap->trap_arming_time)
+	{
+		trap->nextthink = level.time + 0.1f;
+		return;
+	}
+
+	enemy = NULL;
+
+	while ((enemy = findradius(enemy, trap->s.origin, 120.0f)) != NULL)
+	{
+		if (!enemy->classname)
+			continue;
+
+		if (!enemy->takedamage)
+			continue;
+
+		if (strncmp(enemy->classname, "monster_", 8) != 0)
+			continue;
+
+		if (enemy->health <= 0)
+			continue;
+
+		explosive_trap_explode(trap);
+		return;
+	}
+
+	trap->nextthink = level.time + 0.1f;
+}
+
+void explosive_trap_touch(edict_t* trap, edict_t* other, cplane_t* plane, csurface_t* surf)
+{
+	if (other == trap->owner)
+		return;
+
+	if (surf && (surf->flags & SURF_SKY))
+	{
+		G_FreeEdict(trap);
+		return;
+	}
+}
+
+void fire_explosive_trap(edict_t* self, vec3_t start, vec3_t aimdir, damage_total_t damage, int speed)
+{
+	edict_t* trap;
+	vec3_t	dir;
+	vec3_t	forward, right, up;
+
+	vectoangles(aimdir, dir);
+	AngleVectors(dir, forward, right, up);
+
+	trap = G_Spawn();
+	VectorCopy(start, trap->s.origin);
+	VectorScale(aimdir, speed, trap->velocity);
+	VectorMA(trap->velocity, 200 + crandom() * 10.0, up, trap->velocity);
+	VectorMA(trap->velocity, crandom() * 10.0, right, trap->velocity);
+	VectorSet(trap->avelocity, 300, 300, 300);
+	trap->movetype = MOVETYPE_BOUNCE;
+	trap->clipmask = MASK_SHOT;
+	trap->solid = SOLID_BBOX;
+	trap->s.effects |= EF_GRENADE;
+	trap->s.effects |= EF_ROTATE;
+	VectorClear(trap->mins);
+	VectorClear(trap->maxs);
+	trap->s.modelindex = gi.modelindex("models/objects/grenade/tris.md2");
+	trap->owner = self;
+	trap->touch = explosive_trap_touch;
+	trap->damage_total = damage;
+	trap->classname = "mine";
+	trap->trap_arming_time = level.time + 2.25f;
+	trap->trap_expire_time = level.time + 10.0f;
+	trap->think = explosive_trap_think;
+	trap->nextthink = level.time + 0.1f;
+	gi.linkentity(trap);
+}
+
+/*
+=================
+fire_ethereal_knives
+=================
+*/
+
+void ethereal_knives_touch(edict_t* self, edict_t* other, cplane_t* plane, csurface_t* surf)
+{
+	if (other == self->owner)
+		return;
+
+	if (surf && (surf->flags & SURF_SKY))
+	{
+		G_FreeEdict(self);
+		return;
+	}
+
+	if (other->takedamage)
+	{
+		T_TypeDamage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, &self->damage_total, 0, DAMAGE_ENERGY, MOD_BLASTER);
+
+		if (other->classname && !strncmp(other->classname, "monster_", 8))
+		{
+			InflictPoison(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_SHOTGUN], 0);
+			InflictChill(other, &self->owner->client->pers.weapon_mods[WEAP_SHOTGUN], 0);
+			InflictIgnite(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_SHOTGUN], 0);
+			InflictShock(other, &self->owner->client->pers.weapon_mods[WEAP_SHOTGUN], 0);
+			InflictSunder(other, &self->owner->client->pers.weapon_mods[WEAP_SHOTGUN], 100);
+		}
+	}
+	else
+	{
+		gi.WriteByte(svc_temp_entity);
+		gi.WriteByte(TE_BLASTER);
+		gi.WritePosition(self->s.origin);
+
+		if (!plane)
+			gi.WriteDir(vec3_origin);
+		else
+			gi.WriteDir(plane->normal);
+		gi.multicast(self->s.origin, MULTICAST_PVS);
+	}
+
+	G_FreeEdict(self);
+}
+
+void fire_ethereal_knives(edict_t* self, vec3_t start, vec3_t dir, damage_total_t damage, int speed)
+{
+	edict_t* knife;
+	trace_t tr;
+
+	VectorNormalize(dir);
+
+	knife = G_Spawn();
+	knife->svflags = SVF_DEADMONSTER;
+	// yes, I know it looks weird that projectiles are deadmonsters
+	// what this means is that when prediction is used against the object
+	// (blaster/hyperblaster shots), the player won't be solid clipped against
+	// the object.  Right now trying to run into a firing hyperblaster
+	// is very jerky since you are predicted 'against' the shots.
+	VectorCopy(start, knife->s.origin);
+	VectorCopy(start, knife->s.old_origin);
+	vectoangles(dir, knife->s.angles);
+	VectorScale(dir, speed, knife->velocity);
+	knife->movetype = MOVETYPE_FLYMISSILE;
+	knife->clipmask = MASK_SHOT;
+	knife->solid = SOLID_BBOX;
+	knife->s.effects |= EF_BLASTER;
+	knife->s.effects |= EF_ROCKET;
+	VectorClear(knife->mins);
+	VectorClear(knife->maxs);
+	knife->s.modelindex = gi.modelindex("models/objects/laser/tris.md2");
+	knife->s.sound = gi.soundindex("misc/lasfly.wav");
+	knife->owner = self;
+	knife->touch = ethereal_knives_touch;
+	knife->damage_total = damage;
+	knife->nextthink = level.time + 2.0f;
+	knife->classname = "knife";
+	knife->think = G_FreeEdict;
+	gi.linkentity(knife);
+
+	tr = gi.trace(self->s.origin, NULL, NULL, knife->s.origin, knife, MASK_SHOT);
+
+	if (tr.fraction < 1.0f)
+	{
+		VectorMA(knife->s.origin, -10, dir, knife->s.origin);
+		knife->touch(knife, tr.ent, NULL, NULL);
+	}
+}
+
+/*
+=================
+fire_arrow_rain
+=================
+*/
+void arrow_rain_touch(edict_t* self, edict_t* other, cplane_t* plane, csurface_t* surf)
+{
+	if (other == self->owner)
+		return;
+
+	if (surf && (surf->flags & SURF_SKY))
+	{
+		G_FreeEdict(self);
+		return;
+	}
+
+	if (other->takedamage)
+	{
+		T_TypeDamage(other, self, self->owner, self->velocity, self->s.origin, plane ? plane->normal : vec3_origin, &self->damage_total, 0, DAMAGE_ENERGY, MOD_BLASTER);
+
+		if (other->classname && !strncmp(other->classname, "monster_", 8))
+		{
+			InflictPoison(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_SUPERSHOTGUN], 0);
+			InflictChill(other, &self->owner->client->pers.weapon_mods[WEAP_SUPERSHOTGUN], 0);
+			InflictIgnite(other, self->owner, &self->owner->client->pers.weapon_mods[WEAP_SUPERSHOTGUN], 0);
+			InflictShock(other, &self->owner->client->pers.weapon_mods[WEAP_SUPERSHOTGUN], 0);
+			InflictSunder(other, &self->owner->client->pers.weapon_mods[WEAP_SUPERSHOTGUN], 100);
+		}
+	}
+
+	gi.WriteByte(svc_temp_entity);
+	gi.WriteByte(TE_GRENADE_EXPLOSION);
+	gi.WritePosition(self->s.origin);
+	gi.multicast(self->s.origin, MULTICAST_PVS);
+
+	G_FreeEdict(self);
+
+}
+
+
+void fire_arrow_rain(edict_t* self, vec3_t start, damage_total_t damage, int speed)
+{
+	edict_t* arrow;
+	vec3_t dir;
+
+	arrow = G_Spawn();
+	VectorSet(dir, 0, 0, -1);
+	VectorCopy(start, arrow->s.origin);
+	VectorCopy(start, arrow->s.old_origin);
+	vectoangles(dir, arrow->s.angles);
+	VectorScale(dir, speed, arrow->velocity);
+	arrow->movetype = MOVETYPE_FLYMISSILE;
+	arrow->clipmask = MASK_SHOT;
+	arrow->solid = SOLID_BBOX;
+	VectorClear(arrow->mins);
+	VectorClear(arrow->maxs);
+	arrow->s.modelindex = gi.modelindex("models/objects/laser/tris.md2");
+	arrow->s.effects |= EF_BLASTER;
+	arrow->owner = self;
+	arrow->touch = arrow_rain_touch;
+	arrow->damage_total = damage;
+	arrow->think = G_FreeEdict;
+	arrow->nextthink = level.time + 3.0f;
+	arrow->classname = "rain_arrow";
+
+	gi.linkentity(arrow);
+}
+
+/*
+=================
+fire_forbidden_rite
+=================
+*/
+
+void forbidden_rite_touch(edict_t* ent, edict_t* other, cplane_t* plane, csurface_t* surf)
+{
+	edict_t* targ = NULL;
+
+	if (other == ent->owner)
+		return;
+
+	if (surf && (surf->flags & SURF_SKY))
+	{
+		G_FreeEdict(ent);
+		return;
+	}
+
+	while ((targ = findradius(targ, ent->s.origin, ent->dmg_radius)) != NULL)
+	{
+		if (ent == targ)
+			continue;
+
+		if (targ == ent->owner)
+			continue;
+
+		if (!targ->takedamage)
+			continue;
+
+		if (!targ->classname)
+			continue;
+
+		if (strncmp(targ->classname, "monster_", 8) != 0)
+			continue;
+
+		T_TypeDamage(targ, ent, ent->owner, vec3_origin, targ->s.origin, vec3_origin, &ent->damage_total, 0, DAMAGE_RADIUS, MOD_EXPLOSIVE);
+		InflictPoison(ent, ent->owner, &ent->owner->client->pers.weapon_mods[WEAP_CHAINGUN], 100);
+		InflictChill(targ, &ent->owner->client->pers.weapon_mods[WEAP_CHAINGUN], 0);
+		InflictIgnite(targ, ent->owner, &ent->owner->client->pers.weapon_mods[WEAP_CHAINGUN], 0);
+		InflictShock(targ, &ent->owner->client->pers.weapon_mods[WEAP_CHAINGUN], 0);
+		InflictSunder(targ, &ent->owner->client->pers.weapon_mods[WEAP_CHAINGUN], 0);
+	}
+
+
+	gi.WriteByte(svc_temp_entity);
+	gi.WriteByte(TE_BFG_EXPLOSION);
+	gi.WritePosition(ent->s.origin);
+	gi.multicast(ent->s.origin, MULTICAST_PVS);
+
+	gi.linkentity(ent);
+}
+
+void fire_forbidden_rite(edict_t* self, vec3_t start, vec3_t aimdir, damage_total_t damage, int speed, float damage_radius)
+{
+	edict_t* projectile;
+	vec3_t	dir;
+	vec3_t	forward, right, up;
+
+	vectoangles(aimdir, dir);
+	AngleVectors(dir, forward, right, up);
+
+	projectile = G_Spawn();
+	VectorCopy(start, projectile->s.origin);
+	VectorScale(aimdir, speed, projectile->velocity);
+	VectorMA(projectile->velocity, 200 + crandom() * 10.0, up, projectile->velocity);
+	VectorMA(projectile->velocity, crandom() * 10.0, right, projectile->velocity);
+	VectorSet(projectile->avelocity, 300, 300, 300);
+	projectile->movetype = MOVETYPE_BOUNCE;
+	projectile->clipmask = MASK_SHOT;
+	projectile->solid = SOLID_BBOX;
+	VectorClear(projectile->mins);
+	VectorClear(projectile->maxs);
+	projectile->s.modelindex = gi.modelindex("models/objects/grenade/tris.md2");
+	projectile->s.effects |= EF_TRACKERTRAIL;
+	projectile->owner = self;
+	projectile->touch = forbidden_rite_touch;
+	projectile->damage_total = damage;
+	projectile->dmg_radius = damage_radius;
+	projectile->think = G_FreeEdict;
+	projectile->nextthink = level.time + 1.5f;
+	projectile->classname = "chaos_proj";
+	gi.linkentity(projectile);
 }

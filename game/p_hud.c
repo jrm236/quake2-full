@@ -325,6 +325,13 @@ void HelpComputer (edict_t *ent)
 		"xv 50 yv 320 string2 \" NORMAL     MAGIC    RARE\" "
 		"xv 50 yv 335 string2 \" 0 MODS     2 MODS    4 MODS\" "
 
+		"xv 90 yv -200 string2 \"----MODIFIERS----\" "
+		"xv -70 yv -185 string2 \" Added or Greater | Fire / Cold / Lightning\" "
+		"xv -70 yv -170 string2 \" Increased or Greater | Damage / Projectiles / Projectile Speed\" "
+		"xv -70 yv -155 string2 \" Increased Attack Frames\" "
+		"xv -70 yv -140 string2 \" Inflict or Greater Inflict | Poison / Ignite / Chill / Shock / Sunder\" "
+
+
 		"xv 32 yv 8 picn help "			// background
 		"xv 202 yv 12 string2 \"%s\" "		// skill
 		"xv 0 yv 24 cstring2 \"%s\" "		// level name
@@ -388,12 +395,64 @@ G_SetStats
 // Added for my mod
 #define ENEMY_HEALTH_DISPLAY_TIME 7.0f
 
+edict_t* FindClosestDroppedWeapon(edict_t* player, float radius)
+{
+	edict_t* found_weapon;
+	edict_t* closest_weapon;
+	vec3_t	 vec_distance;
+	float	 distance;
+	float	 closest_distance;
+
+	found_weapon = NULL;
+	closest_weapon = NULL;
+	closest_distance = radius;
+
+	while ((found_weapon = findradius(found_weapon, player->s.origin, radius)) != NULL)
+	{
+		if (!found_weapon->inuse)
+		{
+			continue;
+		}
+		if (!found_weapon->item)
+		{
+			continue;
+		}
+		if (!(found_weapon->item->flags & IT_WEAPON))
+		{
+			continue;
+		}
+		if (!(found_weapon->spawnflags & DROPPED_ITEM))
+		{
+			continue;
+		}
+
+		VectorSubtract(found_weapon->s.origin, player->s.origin, vec_distance);
+		distance = VectorLength(vec_distance);
+
+		if (distance < closest_distance)
+		{
+			closest_weapon = found_weapon;
+			closest_distance = distance;
+		}
+	}
+
+	return closest_weapon;
+}
+
 void G_SetStats (edict_t *ent)
 {
 	gitem_t		*item;
 	int			index, cells;
 	int			power_armor_type;
+	edict_t*	enemy;
+	edict_t*	nearby_weapon;
+	char		weapon_name[128];
 
+	char		modifier_text[4][128];
+	int			modifier;
+	int			modifier_value;
+	int			i;
+	qboolean	is_percent;
 	//
 	// health
 	//
@@ -405,12 +464,218 @@ void G_SetStats (edict_t *ent)
 	{
 		ent->client->ps.stats[STAT_ENEMY_HEALTH] = ent->client->last_enemy_health;
 		ent->client->ps.stats[STAT_ENEMY_MAX_HEALTH] = ent->client->last_enemy_max_health;
+		enemy = ent->client->last_damaged_enemy;
+
+		if (enemy && enemy->inuse)
+		{
+			if (enemy->sunder_total_duration > level.time)
+			{
+				ent->client->ps.stats[STAT_ENEMY_PHYS_RES] = (int)((enemy->physical_resistance - 0.25f) * 100);
+				ent->client->ps.stats[STAT_ENEMY_FIRE_RES] = (int)((enemy->fire_resistance - 0.25f) * 100);
+				ent->client->ps.stats[STAT_ENEMY_COLD_RES] = (int)((enemy->cold_resistance - 0.25f) * 100);
+				ent->client->ps.stats[STAT_ENEMY_LIGHTNING_RES] = (int)((enemy->lightning_resistance - 0.25f) * 100);
+			}
+			else
+			{
+				ent->client->ps.stats[STAT_ENEMY_PHYS_RES] = (int)(enemy->physical_resistance * 100);
+				ent->client->ps.stats[STAT_ENEMY_FIRE_RES] = (int)(enemy->fire_resistance * 100);
+				ent->client->ps.stats[STAT_ENEMY_COLD_RES] = (int)(enemy->cold_resistance * 100);
+				ent->client->ps.stats[STAT_ENEMY_LIGHTNING_RES] = (int)(enemy->lightning_resistance * 100);
+			}
+
+			if (enemy->poison_total_duration > level.time)
+			{
+				ent->client->ps.stats[STAT_ENEMY_POISON] = 1;
+			}
+			else
+			{
+				ent->client->ps.stats[STAT_ENEMY_POISON] = 0;
+			}
+			if (enemy->chill_total_duration > level.time)
+			{
+				ent->client->ps.stats[STAT_ENEMY_CHILL] = 1;
+			}
+			else
+			{
+				ent->client->ps.stats[STAT_ENEMY_CHILL] = 0;
+			}
+			if (enemy->ignite_total_duration > level.time)
+			{
+				ent->client->ps.stats[STAT_ENEMY_IGNITE] = 1;
+			}
+			else
+			{
+				ent->client->ps.stats[STAT_ENEMY_IGNITE] = 0;
+			}
+			if (enemy->shock_total_duration > level.time)
+			{
+				ent->client->ps.stats[STAT_ENEMY_SHOCK] = 1;
+			}
+			else
+			{
+				ent->client->ps.stats[STAT_ENEMY_SHOCK] = 0;
+			}
+		}
 	}
 	else
 	{
 		ent->client->ps.stats[STAT_ENEMY_HEALTH] = 0;
 		ent->client->ps.stats[STAT_ENEMY_MAX_HEALTH] = 0;
 		ent->client->ps.stats[STAT_ENEMY_NAME] = 0;
+		ent->client->ps.stats[STAT_ENEMY_PHYS_RES] = 0;
+		ent->client->ps.stats[STAT_ENEMY_FIRE_RES] = 0;
+		ent->client->ps.stats[STAT_ENEMY_COLD_RES] = 0;
+		ent->client->ps.stats[STAT_ENEMY_LIGHTNING_RES] = 0;
+		ent->client->ps.stats[STAT_ENEMY_POISON] = 0;
+		ent->client->ps.stats[STAT_ENEMY_CHILL] = 0;
+		ent->client->ps.stats[STAT_ENEMY_IGNITE] = 0;
+		ent->client->ps.stats[STAT_ENEMY_SHOCK] = 0;
+		ent->client->last_damaged_enemy = NULL;
+	}
+
+	nearby_weapon = FindClosestDroppedWeapon(ent, 150.0f);
+	
+	if (nearby_weapon)
+	{
+		GetRandomizedWeaponName(nearby_weapon->item, &nearby_weapon->weapon_mods, weapon_name, sizeof(weapon_name));
+
+		gi.configstring(CS_WEAPON_NAME, weapon_name);
+		ent->client->ps.stats[STAT_NEARBY_WEAPON_NAME] = CS_WEAPON_NAME;
+
+		ent->client->ps.stats[STAT_NEARBY_WEAPON_MOD1] = 0;
+		ent->client->ps.stats[STAT_NEARBY_WEAPON_MOD2] = 0;
+		ent->client->ps.stats[STAT_NEARBY_WEAPON_MOD3] = 0;
+		ent->client->ps.stats[STAT_NEARBY_WEAPON_MOD4] = 0;
+
+		for (i = 0; i < nearby_weapon->weapon_mods.modifier_count; i++)
+		{
+			modifier = nearby_weapon->weapon_mods.rolled_modifiers[i];
+			modifier_value = 0;
+			is_percent = false;
+
+			switch (modifier)
+			{
+			case MODIFIER_ADDED_FIRE_DAMAGE:
+				modifier_value = nearby_weapon->weapon_mods.added_fire_damage;
+				break;
+			case MODIFIER_ADDED_COLD_DAMAGE:
+				modifier_value = nearby_weapon->weapon_mods.added_cold_damage;
+				break;
+			case MODIFIER_ADDED_LIGHTNING_DAMAGE:
+				modifier_value = nearby_weapon->weapon_mods.added_lightning_damage;
+				break;
+			case MODIFIER_GREATER_ADDED_FIRE_DAMAGE:
+				modifier_value = nearby_weapon->weapon_mods.greater_added_fire_damage;
+				break;
+			case MODIFIER_GREATER_ADDED_COLD_DAMAGE:
+				modifier_value = nearby_weapon->weapon_mods.greater_added_cold_damage;
+				break;
+			case MODIFIER_GREATER_ADDED_LIGHTNING_DAMAGE:
+				modifier_value = nearby_weapon->weapon_mods.greater_added_lightning_damage;
+				break;
+			case MODIFIER_INCREASED_DAMAGE:
+				modifier_value = nearby_weapon->weapon_mods.increased_damage;
+				is_percent = true;
+				break;
+			case MODIFIER_GREATER_INCREASED_DAMAGE:
+				modifier_value = nearby_weapon->weapon_mods.greater_increased_damage;
+				is_percent = true;
+				break;
+			case MODIFIER_ADDITIONAL_PROJECTILES:
+				modifier_value = nearby_weapon->weapon_mods.additional_projectiles;
+				break;
+			case MODIFIER_GREATER_ADDITIONAL_PROJECTILES:
+				modifier_value = nearby_weapon->weapon_mods.greater_additional_projectiles;
+				break;
+			case MODIFIER_MODIFIED_PROJECTILE_SPEED:
+				modifier_value = nearby_weapon->weapon_mods.modified_projectile_speed;
+				break;
+			case MODIFIER_GREATER_MODIFIED_PROJECTILE_SPEED:
+				modifier_value = nearby_weapon->weapon_mods.greater_modified_projectile_speed;
+				break;
+			case MODIFIER_INCREASED_ATTACK_FRAME:
+				modifier_value = nearby_weapon->weapon_mods.increased_attack_frame;
+				break;
+			case MODIFIER_INFLICT_POISON:
+				modifier_value = nearby_weapon->weapon_mods.inflict_poison;
+				is_percent = true;
+				break;
+			case MODIFIER_GREATER_INFLICT_POISON:
+				modifier_value = nearby_weapon->weapon_mods.greater_inflict_poison;
+				is_percent = true;
+				break;
+			case MODIFIER_INFLICT_CHILL:
+				modifier_value = nearby_weapon->weapon_mods.inflict_chill;
+				is_percent = true;
+				break;
+			case MODIFIER_GREATER_INFLICT_CHILL:
+				modifier_value = nearby_weapon->weapon_mods.greater_inflict_chill;
+				is_percent = true;
+				break;
+			case MODIFIER_INFLICT_IGNITE:
+				modifier_value = nearby_weapon->weapon_mods.inflict_ignite;
+				is_percent = true;
+				break;
+			case MODIFIER_GREATER_INFLICT_IGNITE:
+				modifier_value = nearby_weapon->weapon_mods.greater_inflict_ignite;
+				is_percent = true;
+				break;
+			case MODIFIER_INFLICT_SHOCK:
+				modifier_value = nearby_weapon->weapon_mods.inflict_shock;
+				is_percent = true;
+				break;
+			case MODIFIER_GREATER_INFLICT_SHOCK:
+				modifier_value = nearby_weapon->weapon_mods.greater_inflict_shock;
+				is_percent = true;
+				break;
+			case MODIFIER_INFLICT_SUNDER:
+				modifier_value = nearby_weapon->weapon_mods.inflict_sunder;
+				is_percent = true;
+				break;
+			case MODIFIER_GREATER_INFLICT_SUNDER:
+				modifier_value = nearby_weapon->weapon_mods.greater_inflict_sunder;
+				is_percent = true;
+				break;
+			}
+
+			if (is_percent)
+			{
+				Com_sprintf(modifier_text[i], sizeof(modifier_text[i]), "%s: %d%%", GetModifierName(modifier), modifier_value);
+			}
+			else
+			{
+				Com_sprintf(modifier_text[i], sizeof(modifier_text[i]), "%s: %+d", GetModifierName(modifier), modifier_value);
+			}
+
+			if (i == 0)
+			{
+				gi.configstring(CS_WEAPON_MOD1, modifier_text[i]);
+				ent->client->ps.stats[STAT_NEARBY_WEAPON_MOD1] = CS_WEAPON_MOD1;
+			}
+			else if (i == 1)
+			{
+				gi.configstring(CS_WEAPON_MOD2, modifier_text[i]);
+				ent->client->ps.stats[STAT_NEARBY_WEAPON_MOD2] = CS_WEAPON_MOD2;
+			}
+			else if (i == 2)
+			{
+				gi.configstring(CS_WEAPON_MOD3, modifier_text[i]);
+				ent->client->ps.stats[STAT_NEARBY_WEAPON_MOD3] = CS_WEAPON_MOD3;
+			}
+			else if (i == 3)
+			{
+				gi.configstring(CS_WEAPON_MOD4, modifier_text[i]);
+				ent->client->ps.stats[STAT_NEARBY_WEAPON_MOD4] = CS_WEAPON_MOD4;
+			}
+		}
+	}
+	else
+	{
+		ent->client->ps.stats[STAT_NEARBY_WEAPON_NAME] = 0;
+		ent->client->ps.stats[STAT_NEARBY_WEAPON_MOD1] = 0;
+		ent->client->ps.stats[STAT_NEARBY_WEAPON_MOD2] = 0;
+		ent->client->ps.stats[STAT_NEARBY_WEAPON_MOD3] = 0;
+		ent->client->ps.stats[STAT_NEARBY_WEAPON_MOD4] = 0;
 	}
 	//
 	// ammo
@@ -532,7 +797,10 @@ void G_SetStats (edict_t *ent)
 	//
 	// frags
 	//
-	ent->client->ps.stats[STAT_FRAGS] = ent->client->resp.score;
+	if (deathmatch->value)
+	{
+		ent->client->ps.stats[STAT_FRAGS] = ent->client->resp.score;
+	}
 
 	//
 	// help icon / current weapon if not shown

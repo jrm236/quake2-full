@@ -509,6 +509,37 @@ void G_FindTeams (void)
 	gi.dprintf ("%i teams with %i entities\n", c, c2);
 }
 
+// Added for my mod
+// Random Enemy Resistances
+
+float GetRandomResistance(void)
+{
+	int roll;
+
+	roll = rand() % 5;
+
+	if (roll == 0)
+	{
+		return 0.0f;
+	}
+	else if (roll == 1)
+	{
+		return 0.25f;
+	}
+	else if (roll == 2)
+	{
+		return 0.50f;
+	}
+	else if (roll == 3)
+	{
+		return 0.75f;
+	}
+	else
+	{
+		return -0.50f;
+	}
+}
+
 /*
 ==============
 SpawnEntities
@@ -606,6 +637,10 @@ void SpawnEntities (char *mapname, char *entities, char *spawnpoint)
 		{
 			ent->health += 100;
 			ent->max_health = ent->health;
+			ent->physical_resistance = GetRandomResistance();
+			ent->fire_resistance = GetRandomResistance();
+			ent->cold_resistance = GetRandomResistance();
+			ent->lightning_resistance = GetRandomResistance();
 		}
 	}	
 
@@ -722,8 +757,87 @@ char *single_statusbar =
 "	string \"/ \""
 "	xv	168"
 "	num	3	19"
+
+//Resistances
+"	yt	48"
+"	xv	45"
+"	string \"P:\""
+"	xv	50"
+"	num 3	21"
+
+"	xv	105"
+"	string \"F:\""
+"	xv	110"
+"	num 3	22"
+
+"	xv	165"
+"	string \"C:\""
+"	xv	170"
+"	num 3	23"
+
+"	xv	225"
+"	string \"L:\""
+"	xv	230"
+"	num 3	24"
+"endif "
+
+// Ailments
+
+"if 25"
+"	yt	80"
+"	xv	40"
+"	string2 \"POISONED\""
+"endif "
+
+"if 26"
+"	yt	80"
+"	xv	105"
+"	string2 \"CHILLED\""
+"endif "
+
+"if 27"
+"	yt	80"
+"	xv	165"
+"	string2 \"IGNITED\""
+"endif "
+
+"if 28"
+"	yt	80"
+"	xv	225"
+"	string2 \"SHOCKED\""
 "endif "
 	
+// Weapon UI
+
+"if 29"
+"	yt	150"
+"	xv	-300"
+"	stat_string 29 "
+"endif "
+
+"if 30"
+"	yt	170"
+"	xv	-300"
+"	stat_string 30 "
+"endif "
+
+"if 31"
+"	yt	190"
+"	xv	-300"
+"	stat_string 31 "
+"endif "
+
+"if 14"
+"	yt	210"
+"	xv	-300"
+"	stat_string 14 "
+"endif "
+
+"if 16"
+"	yt	230"
+"	xv	-300"
+"	stat_string 16 "
+"endif "
 ;
 
 char *dm_statusbar =

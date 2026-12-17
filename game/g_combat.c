@@ -374,6 +374,73 @@ qboolean CheckTeamDamage (edict_t *targ, edict_t *attacker)
 	return false;
 }
 
+// Added for my mod
+// Elemental Resistances
+int ApplyDamageResistances(edict_t* targ, damage_total_t* damage)
+{
+	float total_damage;
+	float physical_damage;
+	float fire_damage;
+	float cold_damage;
+	float lightning_damage;
+	float chaos_damage;
+
+	float physical_res;
+	float fire_res;
+	float cold_res;
+	float lightning_res;
+
+	gi.dprintf(
+		"BEFORE RESIST| P:%.2f F:%.2f C:%.2f L:%.2f Ch:%.2f\n",
+		damage->physical_damage,
+		damage->fire_damage,
+		damage->cold_damage,
+		damage->lightning_damage,
+		damage->chaos_damage
+	);
+
+	physical_res = targ->physical_resistance;
+	fire_res = targ->fire_resistance;
+	cold_res = targ->cold_resistance;
+	lightning_res = targ->lightning_resistance;
+
+	if (targ->sunder_total_duration > level.time)
+	{
+		physical_res -= 0.25f;
+		fire_res -= 0.25f;
+		cold_res -= 0.25f;
+		lightning_res -= 0.25f;
+	}
+
+	physical_damage = damage->physical_damage * (1.0f - physical_res);
+	fire_damage = damage->fire_damage * (1.0f - fire_res);
+	cold_damage = damage->cold_damage * (1.0f - cold_res);
+	lightning_damage = damage->lightning_damage * (1.0f - lightning_res);
+	chaos_damage = damage->chaos_damage * (1.0f - targ->chaos_resistance);
+
+	total_damage = physical_damage + fire_damage + cold_damage + lightning_damage + chaos_damage;
+
+	gi.dprintf(
+		"AFTER RESIST| P:%.2f F:%.2f C:%.2f L:%.2f Ch:%.2f\n",
+		physical_damage,
+		fire_damage,
+		cold_damage,
+		lightning_damage,
+		chaos_damage
+	);
+
+	return (int)ceil(total_damage);
+}
+
+void T_TypeDamage(edict_t* targ, edict_t* inflictor, edict_t* attacker, vec3_t dir, vec3_t point, vec3_t normal, damage_total_t* damage, int knockback, int dflags, int mod)
+{
+	int final_damage;
+
+	final_damage = ApplyDamageResistances(targ, damage);
+	gi.dprintf("FINAL DAMAGE: %d\n", final_damage);
+	T_Damage(targ, inflictor, attacker, dir, point, normal, final_damage, knockback, dflags, mod);
+}
+
 void T_Damage (edict_t *targ, edict_t *inflictor, edict_t *attacker, vec3_t dir, vec3_t point, vec3_t normal, int damage, int knockback, int dflags, int mod)
 {
 	gclient_t	*client;
@@ -505,6 +572,7 @@ void T_Damage (edict_t *targ, edict_t *inflictor, edict_t *attacker, vec3_t dir,
 		{
 
 			attacker->client->last_damaged_enemy_time = level.time;
+			attacker->client->last_damaged_enemy = targ;
 
 			if (targ->health <= 0)
 			{
